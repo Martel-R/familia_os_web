@@ -16,6 +16,12 @@ import {
   MuseSpacesPanel,
 } from '@/components/muse/MuseSpacesAndPrivacy'
 import {
+  VOZ_EV_PADRAO,
+  falarComVozFofinhaEv,
+  normalizarVozEvId,
+  pararVozFofinhaEv,
+} from '@/lib/muse/evVoice'
+import {
   MuseAprovacao,
   MuseAuditVerification,
   MuseEspaco,
@@ -364,51 +370,36 @@ export default function MusePage() {
     escopo === 'pessoal'
       ? config?.nome_muse_pessoal || 'Ev'
       : config?.nome_agente || 'Ev'
-  const vozAtiva =
+  const vozAtiva = normalizarVozEvId(
     escopo === 'pessoal'
-      ? config?.voz_muse_pessoal || 'pt-BR-Francisca'
-      : config?.voz_preferida || 'pt-BR-Francisca'
+      ? config?.voz_muse_pessoal || VOZ_EV_PADRAO
+      : config?.voz_preferida || VOZ_EV_PADRAO
+  )
 
   const interromperFala = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-    }
+    pararVozFofinhaEv()
     setFalandoVoz(false)
     setAvatarState('idle')
   }
 
   const falarResposta = (texto: string) => {
-    if (!modoVozAuto || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (!modoVozAuto || typeof window === 'undefined') {
       return
     }
-    window.speechSynthesis.cancel()
-    const utter = new SpeechSynthesisUtterance(texto)
-    utter.lang = 'pt-BR'
-    utter.rate = 1.04
-    const vozes = window.speechSynthesis.getVoices()
-    const vozPt =
-      vozes.find(
-        (v) =>
-          v.lang.toLowerCase().includes('pt-br') &&
-          v.name
-            .toLowerCase()
-            .includes(vozAtiva.toLowerCase().includes('antonio') ? 'antonio' : 'francisca')
-      ) || vozes.find((v) => v.lang.toLowerCase().includes('pt'))
-    if (vozPt) utter.voice = vozPt
-
-    utter.onstart = () => {
-      setFalandoVoz(true)
-      setAvatarState('speaking')
-    }
-    utter.onend = () => {
-      setFalandoVoz(false)
-      setAvatarState('idle')
-    }
-    utter.onerror = () => {
-      setFalandoVoz(false)
-      setAvatarState('idle')
-    }
-    window.speechSynthesis.speak(utter)
+    void falarComVozFofinhaEv(texto, vozAtiva, {
+      onStart: () => {
+        setFalandoVoz(true)
+        setAvatarState('speaking')
+      },
+      onEnd: () => {
+        setFalandoVoz(false)
+        setAvatarState('idle')
+      },
+      onError: () => {
+        setFalandoVoz(false)
+        setAvatarState('idle')
+      },
+    })
   }
 
   const enviarMensagem = async (textoEnvio: string, superficie: 'web' | 'voz' = 'web') => {

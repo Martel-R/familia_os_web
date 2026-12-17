@@ -2,6 +2,12 @@
 
 import React, { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import {
+  VOZES_FOFINHAS_EV,
+  VOZ_EV_PADRAO,
+  falarComVozFofinhaEv,
+  normalizarVozEvId,
+} from '@/lib/muse/evVoice'
 import styles from './muse.module.css'
 import {
   MuseAvatar,
@@ -67,11 +73,7 @@ const PALETA_CORES = [
   '#06b6d4',
 ]
 
-const VOZES_PADRAO = [
-  { id: 'pt-BR-Francisca', rotulo: '🇧🇷 Francisca (Feminina Suave)' },
-  { id: 'pt-BR-Thalita', rotulo: '🇧🇷 Thalita (Feminina Jovem)' },
-  { id: 'pt-BR-Antonio', rotulo: '🇧🇷 Antonio (Masculina Calma)' },
-]
+const VOZES_PADRAO = VOZES_FOFINHAS_EV
 
 const PERSONALIDADES = [
   { id: 'estrategista_acolhedor', rotulo: '💚 Estrategista Acolhedor da Família' },
@@ -115,19 +117,18 @@ export function MuseAvatarCustomizer({
   const [nome, setNome] = useState<string>(
     initialNome || 'Ev'
   )
-  const [voz, setVoz] = useState<string>(initialVoz || 'pt-BR-Francisca')
+  const [voz, setVoz] = useState<string>(normalizarVozEvId(initialVoz || VOZ_EV_PADRAO))
   const [personalidade, setPersonalidade] = useState<string>(
     initialPersonalidade || 'estrategista_acolhedor'
   )
   const [previewState, setPreviewState] = useState<MuseAvatarState>('idle')
-  const [vozesNavegador, setVozesNavegador] = useState<string[]>([])
   const [salvando, setSalvando] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
   useEffect(() => {
     setConfig(normalizeAvatarConfig(initialAvatarConfig, escopo))
     setNome(initialNome || 'Ev')
-    setVoz(initialVoz || 'pt-BR-Francisca')
+    setVoz(normalizarVozEvId(initialVoz || VOZ_EV_PADRAO))
     setPersonalidade(initialPersonalidade || 'estrategista_acolhedor')
     setFeedback(null)
   }, [
@@ -138,56 +139,22 @@ export function MuseAvatarCustomizer({
     initialPersonalidade,
   ])
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-    const atualizarVozes = () => {
-      const lista = window.speechSynthesis
-        .getVoices()
-        .filter((v) => v.lang.toLowerCase().startsWith('pt'))
-        .map((v) => v.name)
-      setVozesNavegador(Array.from(new Set(lista)))
-    }
-    atualizarVozes()
-    window.speechSynthesis.onvoiceschanged = atualizarVozes
-    return () => {
-      if (window.speechSynthesis) {
-        window.speechSynthesis.onvoiceschanged = null
-      }
-    }
-  }, [])
-
-  const testarVozAoVivo = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setPreviewState('celebrating')
-      setTimeout(() => setPreviewState('idle'), 2000)
-      return
-    }
-    window.speechSynthesis.cancel()
+  const testarVozAoVivo = (vozTeste?: string) => {
+    const alvoVoz = vozTeste || voz
+    const perfil = VOZES_FOFINHAS_EV.find((v) => v.id === alvoVoz)
     const frase =
-      escopo === 'pessoal'
-        ? `Olá${usuarioNome ? `, ${usuarioNome.split(' ')[0]}` : ''}! Eu sou ${nome}, sua assistente pessoal!`
-        : `Olá família! Eu sou ${nome}, a assistente da nossa casa!`
-    const utter = new SpeechSynthesisUtterance(frase)
-    utter.lang = 'pt-BR'
-    utter.rate = 1.05
-    const vozes = window.speechSynthesis.getVoices()
-    const vozEscolhida =
-      vozes.find((v) => v.name === voz) ||
-      vozes.find(
-        (v) =>
-          v.lang.toLowerCase().startsWith('pt') &&
-          v.name.toLowerCase().includes(voz.split('-').pop()?.toLowerCase() || '')
-      ) ||
-      vozes.find((v) => v.lang.toLowerCase().startsWith('pt'))
-    if (vozEscolhida) utter.voice = vozEscolhida
-
-    utter.onstart = () => setPreviewState('speaking')
-    utter.onend = () => {
-      setPreviewState('celebrating')
-      setTimeout(() => setPreviewState('idle'), 1500)
-    }
-    utter.onerror = () => setPreviewState('idle')
-    window.speechSynthesis.speak(utter)
+      perfil?.frasePrevia ||
+      (escopo === 'pessoal'
+        ? `Oii${usuarioNome ? `, ${usuarioNome.split(' ')[0]}` : ''}! Eu sou ${nome}, sua assistente pessoal!`
+        : `Oii família! Eu sou ${nome}, a assistente fofinha da nossa casa!`)
+    void falarComVozFofinhaEv(frase, alvoVoz, {
+      onStart: () => setPreviewState('speaking'),
+      onEnd: () => {
+        setPreviewState('celebrating')
+        setTimeout(() => setPreviewState('idle'), 1500)
+      },
+      onError: () => setPreviewState('idle'),
+    })
   }
 
   const gerarAleatorioFofo = () => {
@@ -380,7 +347,7 @@ export function MuseAvatarCustomizer({
         <div style={{ display: 'flex', gap: '8px', width: '100%', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={testarVozAoVivo}
+            onClick={() => testarVozAoVivo()}
             className="btn btn-secondary"
             style={{ flex: 1, fontSize: '0.82rem', borderRadius: '9999px' }}
           >
@@ -439,21 +406,19 @@ export function MuseAvatarCustomizer({
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Voz Preferida</label>
+            <label className="form-label">🌸 Voz Fofinha da Ev</label>
             <select
               className="input"
               style={{ backgroundColor: '#f8fafc' }}
               value={voz}
-              onChange={(e) => setVoz(e.target.value)}
+              onChange={(e) => {
+                setVoz(e.target.value)
+                testarVozAoVivo(e.target.value)
+              }}
             >
               {VOZES_PADRAO.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.rotulo}
-                </option>
-              ))}
-              {vozesNavegador.map((vName) => (
-                <option key={vName} value={vName}>
-                  🎙️ {vName}
                 </option>
               ))}
             </select>
