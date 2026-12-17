@@ -33,6 +33,58 @@ import {
 } from '@/lib/muse/museClient'
 
 type MuseTab = 'conversa' | 'aprovacoes' | 'missoes' | 'espacos' | 'avatar' | 'privacidade'
+type LivePhase = 'listening' | 'thinking' | 'speaking' | 'paused' | 'unsupported'
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string
+  confidence?: number
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean
+  length: number
+  [index: number]: SpeechRecognitionAlternativeLike
+}
+
+interface SpeechRecognitionResultListLike {
+  length: number
+  [index: number]: SpeechRecognitionResultLike
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex?: number
+  results: SpeechRecognitionResultListLike
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string
+  message?: string
+}
+
+interface BrowserSpeechRecognition {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  maxAlternatives: number
+  onstart: (() => void) | null
+  onresult: ((ev: SpeechRecognitionEventLike) => void) | null
+  onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+  abort: () => void
+}
+
+type BrowserSpeechRecognitionCtor = new () => BrowserSpeechRecognition
+
+function getBrowserSpeechRecognitionCtor(): BrowserSpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null
+  const w = window as unknown as {
+    SpeechRecognition?: BrowserSpeechRecognitionCtor
+    webkitSpeechRecognition?: BrowserSpeechRecognitionCtor
+  }
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null
+}
 
 const ABAS_VALIDAS: MuseTab[] = [
   'conversa',
@@ -180,6 +232,24 @@ export default function MusePage() {
   const [falandoVoz, setFalandoVoz] = useState(false)
   const [missaoObjetivo, setMissaoObjetivo] = useState('')
   const [criandoMissao, setCriandoMissao] = useState(false)
+
+  // Estados & Refs do Modo Live Conversation Contínuo
+  const [liveAberto, setLiveAberto] = useState(false)
+  const [livePhase, setLivePhase] = useState<LivePhase>('listening')
+  const [liveTranscricao, setLiveTranscricao] = useState('')
+  const [liveUltimaFalaUsuario, setLiveUltimaFalaUsuario] = useState('')
+  const [liveUltimaRespostaEv, setLiveUltimaRespostaEv] = useState('')
+  const [liveErro, setLiveErro] = useState<string | null>(null)
+  const [liveTurnosCount, setLiveTurnosCount] = useState(0)
+
+  const liveOpenRef = useRef(false)
+  const livePausedRef = useRef(false)
+  const livePhaseRef = useRef<LivePhase>('listening')
+  const speechRecRef = useRef<BrowserSpeechRecognition | null>(null)
+  const liveRestartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const liveInterimRef = useRef('')
+  const liveTurnSubmittedRef = useRef(false)
+  const liveTurnTokenRef = useRef(0)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
@@ -565,6 +635,405 @@ export default function MusePage() {
     }
   }
 
+  // Contexto sempre atualizado para callbacks assíncronos do Modo Live Conversation
+  const liveCtxRef = useRef({
+    familiaId,
+    usuarioId,
+    usuarioNome,
+    usuarioPerfil,
+    escopo,
+    modoIa: config?.modo_ia_soberana || 'hibrido_blindado',
+    vozAtiva,
+    chatStorageKey,
+    nomeMuseAtivo,
+  })
+  liveCtxRef.current = {
+    familiaId,
+    usuarioId,
+    usuarioNome,
+    usuarioPerfil,
+    escopo,
+    modoIa: config?.modo_ia_soberana || 'hibrido_blindado',
+    vozAtiva,
+    chatStorageKey,
+    nomeMuseAtivo,
+  }
+
+  const limparReconhecimentoLive = useCallback(() => {
+    if (liveRestartTimerRef.current) {
+      clearTimeout(liveRestartTimerRef.current)
+      liveRestartTimerRef.current = null
+    }
+    if (speechRecRef.current) {
+      try {
+        speechRecRef.current.onstart = null
+        speechRecRef.current.onresult = null
+        speechRecRef.current.onerror = null
+        speechRecRef.current.onend = null
+        speechRecRef.current.abort()
+      } catch {}
+      speechRecRef.current = null
+    }
+  }, [])
+
+  const iniciarEscutaLiveRef = useRef<() => void>(() => {})
+
+  const processarTurnoLive = useCallback(
+    async (textoFalado: string) => {
+      const limpa = textoFalado.trim()
+      if (!limpa || !liveOpenRef.current || livePausedRef.current) return
+
+      limparReconhecimentoLive()
+      pararVozFofinhaEv()
+
+      const turnoToken = ++liveTurnTokenRef.current
+      const ctx = liveCtxRef.current
+
+      livePhaseRef.current = 'thinking'
+      setLivePhase('thinking')
+      setAvatarState('thinking')
+      setLiveTranscricao('')
+      setLiveUltimaFalaUsuario(limpa)
+      setLiveErro(null)
+
+      const msgUser: MuseMensagem = {
+        id: `u-live-${Date.now()}`,
+        papel: 'user',
+        conteudo: limpa,
+        escopo: ctx.escopo,
+        superficie: 'voz',
+        criado_em: new Date().toISOString(),
+      }
+
+      setMensagens((prev) => {
+        const next = [...prev, msgUser]
+        salvarChatLocal(ctx.chatStorageKey, next, '')
+        return next
+      })
+
+      try {
+        const res = await fetch('/api/muse/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mensagem: limpa,
+            familia_id: ctx.familiaId,
+            usuario_id: ctx.usuarioId,
+            usuario_nome: ctx.usuarioNome,
+            usuario_perfil: ctx.usuarioPerfil,
+            escopo: ctx.escopo,
+            superficie: 'voz',
+            modo_ia: ctx.modoIa,
+          }),
+        })
+
+        const data = await res.json()
+
+        // Se a Live foi encerrada, pausada ou interrompida enquanto pensava, ignora resposta antiga
+        if (
+          !liveOpenRef.current ||
+          livePausedRef.current ||
+          liveTurnTokenRef.current !== turnoToken
+        ) {
+          return
+        }
+
+        const respTexto: string =
+          (typeof data?.resposta === 'string' && data.resposta.trim()) ||
+          'Prontinho! Já cuidei disso para você.'
+
+        const msgBot: MuseMensagem = {
+          id: `a-live-${Date.now()}`,
+          papel: 'assistant',
+          conteudo: respTexto,
+          escopo: ctx.escopo,
+          superficie: 'voz',
+          criado_em: new Date().toISOString(),
+          metadados: {
+            modo_ia: data?.modo_ia_utilizado,
+            pii_detectados: data?.pii_mascarados,
+            enclave: data?.criptografado_enclave ? 'protegido' : undefined,
+          },
+        }
+
+        setMensagens((prev) => {
+          const next = [...prev, msgBot]
+          salvarChatLocal(ctx.chatStorageKey, next, '')
+          return next
+        })
+        setLiveUltimaRespostaEv(respTexto)
+        setLiveTurnosCount((c) => c + 1)
+
+        if (
+          (Array.isArray(data?.acoes_executadas) && data.acoes_executadas.length > 0) ||
+          (Array.isArray(data?.aprovacoes_criadas) && data.aprovacoes_criadas.length > 0)
+        ) {
+          void carregarOverview()
+        }
+
+        livePhaseRef.current = 'speaking'
+        setLivePhase('speaking')
+        setFalandoVoz(true)
+        setAvatarState('speaking')
+
+        const concluirFalaEReiniciarEscuta = () => {
+          setFalandoVoz(false)
+          if (
+            !liveOpenRef.current ||
+            livePausedRef.current ||
+            liveTurnTokenRef.current !== turnoToken
+          ) {
+            if (!liveOpenRef.current) setAvatarState('idle')
+            return
+          }
+          // Turn-taking contínuo: assim que a Ev termina de falar, reabre automaticamente o microfone
+          liveRestartTimerRef.current = setTimeout(() => {
+            if (
+              liveOpenRef.current &&
+              !livePausedRef.current &&
+              liveTurnTokenRef.current === turnoToken
+            ) {
+              iniciarEscutaLiveRef.current()
+            }
+          }, 260)
+        }
+
+        void falarComVozFofinhaEv(respTexto, liveCtxRef.current.vozAtiva, {
+          onStart: () => {
+            if (
+              !liveOpenRef.current ||
+              livePausedRef.current ||
+              liveTurnTokenRef.current !== turnoToken
+            ) {
+              pararVozFofinhaEv()
+              return
+            }
+            livePhaseRef.current = 'speaking'
+            setLivePhase('speaking')
+            setFalandoVoz(true)
+            setAvatarState('speaking')
+          },
+          onEnd: () => {
+            concluirFalaEReiniciarEscuta()
+          },
+          onError: () => {
+            concluirFalaEReiniciarEscuta()
+          },
+        })
+      } catch {
+        if (
+          !liveOpenRef.current ||
+          livePausedRef.current ||
+          liveTurnTokenRef.current !== turnoToken
+        ) {
+          return
+        }
+        setLiveErro(
+          'Oscilação momentânea de conexão. Retomando a escuta automaticamente...'
+        )
+        liveRestartTimerRef.current = setTimeout(() => {
+          if (liveOpenRef.current && !livePausedRef.current) {
+            iniciarEscutaLiveRef.current()
+          }
+        }, 1200)
+      }
+    },
+    [carregarOverview, limparReconhecimentoLive]
+  )
+
+  const iniciarEscutaLive = useCallback(() => {
+    if (!liveOpenRef.current || livePausedRef.current) return
+
+    limparReconhecimentoLive()
+    pararVozFofinhaEv()
+    setFalandoVoz(false)
+
+    const SpeechRec = getBrowserSpeechRecognitionCtor()
+    if (!SpeechRec) {
+      livePhaseRef.current = 'unsupported'
+      setLivePhase('unsupported')
+      setAvatarState('idle')
+      setLiveErro(
+        'Seu navegador atual não suporta reconhecimento de fala contínuo (SpeechRecognition). Use Chrome, Edge, Safari ou o App Android.'
+      )
+      return
+    }
+
+    const rec = new SpeechRec()
+    rec.lang = 'pt-BR'
+    rec.continuous = false
+    rec.interimResults = true
+    rec.maxAlternatives = 1
+
+    liveInterimRef.current = ''
+    liveTurnSubmittedRef.current = false
+    setLiveTranscricao('')
+
+    livePhaseRef.current = 'listening'
+    setLivePhase('listening')
+    setAvatarState('listening')
+
+    rec.onresult = (ev: SpeechRecognitionEventLike) => {
+      if (!liveOpenRef.current || livePausedRef.current) return
+
+      let finalChunk = ''
+      let interimChunk = ''
+      for (let i = 0; i < ev.results.length; i += 1) {
+        const resItem = ev.results[i]
+        const transcript = resItem?.[0]?.transcript || ''
+        if (resItem?.isFinal) {
+          finalChunk += ` ${transcript}`
+        } else {
+          interimChunk += ` ${transcript}`
+        }
+      }
+
+      const combinado = `${finalChunk} ${interimChunk}`.trim()
+      liveInterimRef.current = combinado
+      setLiveTranscricao(combinado)
+
+      if (finalChunk.trim().length > 0 && !liveTurnSubmittedRef.current) {
+        liveTurnSubmittedRef.current = true
+        try {
+          rec.stop()
+        } catch {}
+        void processarTurnoLive(finalChunk.trim())
+      }
+    }
+
+    rec.onerror = (ev: SpeechRecognitionErrorEventLike) => {
+      if (!liveOpenRef.current || livePausedRef.current) return
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        livePausedRef.current = true
+        livePhaseRef.current = 'paused'
+        setLivePhase('paused')
+        setAvatarState('idle')
+        setLiveErro(
+          'Permita o acesso ao microfone no navegador e clique em "Retomar Live" para conversar com a Ev.'
+        )
+        return
+      }
+      if (ev.error === 'audio-capture') {
+        livePausedRef.current = true
+        livePhaseRef.current = 'paused'
+        setLivePhase('paused')
+        setAvatarState('idle')
+        setLiveErro('Nenhum microfone disponível foi detectado neste dispositivo.')
+      }
+    }
+
+    rec.onend = () => {
+      if (!liveOpenRef.current || livePausedRef.current) return
+
+      if (!liveTurnSubmittedRef.current && liveInterimRef.current.trim().length > 0) {
+        const pendente = liveInterimRef.current.trim()
+        liveInterimRef.current = ''
+        liveTurnSubmittedRef.current = true
+        void processarTurnoLive(pendente)
+        return
+      }
+
+      if (!liveTurnSubmittedRef.current && livePhaseRef.current === 'listening') {
+        liveRestartTimerRef.current = setTimeout(() => {
+          if (
+            liveOpenRef.current &&
+            !livePausedRef.current &&
+            livePhaseRef.current === 'listening'
+          ) {
+            iniciarEscutaLiveRef.current()
+          }
+        }, 340)
+      }
+    }
+
+    speechRecRef.current = rec
+    try {
+      rec.start()
+    } catch {
+      liveRestartTimerRef.current = setTimeout(() => {
+        if (liveOpenRef.current && !livePausedRef.current) {
+          iniciarEscutaLiveRef.current()
+        }
+      }, 450)
+    }
+  }, [limparReconhecimentoLive, processarTurnoLive])
+
+  iniciarEscutaLiveRef.current = iniciarEscutaLive
+
+  const abrirLiveConversation = () => {
+    if (escopo === 'pessoal' && !usuarioId) {
+      alert('Entre com o seu perfil da família para conversar no seu espaço pessoal privado.')
+      return
+    }
+    if (gravandoAudio) {
+      try {
+        mediaRecorderRef.current?.stop()
+      } catch {}
+      setGravandoAudio(false)
+    }
+    pararVozFofinhaEv()
+    setFalandoVoz(false)
+
+    liveTurnTokenRef.current += 1
+    liveOpenRef.current = true
+    livePausedRef.current = false
+    setLiveAberto(true)
+    setLiveErro(null)
+    setLiveTranscricao('')
+    setLiveTurnosCount(0)
+
+    iniciarEscutaLive()
+  }
+
+  const interromperEvEFalarAgora = () => {
+    if (!liveOpenRef.current) return
+    liveTurnTokenRef.current += 1
+    livePausedRef.current = false
+    pararVozFofinhaEv()
+    setFalandoVoz(false)
+    setLiveErro(null)
+    iniciarEscutaLive()
+  }
+
+  const alternarPausaLive = () => {
+    if (!liveOpenRef.current) return
+    if (livePausedRef.current || livePhase === 'paused') {
+      livePausedRef.current = false
+      setLiveErro(null)
+      iniciarEscutaLive()
+    } else {
+      liveTurnTokenRef.current += 1
+      livePausedRef.current = true
+      limparReconhecimentoLive()
+      pararVozFofinhaEv()
+      setFalandoVoz(false)
+      livePhaseRef.current = 'paused'
+      setLivePhase('paused')
+      setAvatarState('idle')
+    }
+  }
+
+  const encerrarLiveConversation = useCallback(() => {
+    liveTurnTokenRef.current += 1
+    liveOpenRef.current = false
+    livePausedRef.current = false
+    limparReconhecimentoLive()
+    pararVozFofinhaEv()
+    setFalandoVoz(false)
+    setLiveAberto(false)
+    setLiveTranscricao('')
+    setAvatarState('idle')
+  }, [limparReconhecimentoLive])
+
+  useEffect(() => {
+    return () => {
+      liveOpenRef.current = false
+      livePausedRef.current = false
+      limparReconhecimentoLive()
+      pararVozFofinhaEv()
+    }
+  }, [limparReconhecimentoLive])
+
   const decidirAprovacao = async (id: string, decisao: 'aprovar' | 'recusar') => {
     const res = await fetch(`/api/muse/approvals/${id}/decide`, {
       method: 'POST',
@@ -808,6 +1277,19 @@ export default function MusePage() {
                 {gravandoAudio ? '⏹️ Parar e Enviar Voz' : '🎙️ Conversar por Voz'}
               </button>
 
+              <button
+                type="button"
+                onClick={abrirLiveConversation}
+                className={`${styles.liveLaunchBtn} ${
+                  escopo === 'pessoal' ? styles.liveLaunchBtnPessoal : ''
+                }`}
+                style={{ width: '100%' }}
+                title="Abrir Conversa Direta Ao Vivo e Contínua com a Ev"
+              >
+                <span>🎧</span>
+                <span>Modo Live Contínuo</span>
+              </button>
+
               {falandoVoz && (
                 <button
                   type="button"
@@ -1022,7 +1504,7 @@ export default function MusePage() {
               </div>
             )}
 
-            {/* Formulário de Envio */}
+            {/* Formulário de Envio + Botão Microfone & Botão Destacado 🎧 Live */}
             <form
               onSubmit={(e) => {
                 e.preventDefault()
@@ -1030,17 +1512,49 @@ export default function MusePage() {
               }}
               style={{
                 display: 'flex',
-                gap: '10px',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '8px',
                 marginTop: '12px',
                 paddingTop: '12px',
                 borderTop: '1px solid #f1f5f9',
               }}
             >
+              <button
+                type="button"
+                onClick={iniciarOuPararVoz}
+                className={`btn ${gravandoAudio ? 'btn-danger' : 'btn-secondary'} ${
+                  gravandoAudio ? styles.voicePulseBtn : ''
+                }`}
+                style={{
+                  borderRadius: '9999px',
+                  padding: '11px 14px',
+                  flexShrink: 0,
+                }}
+                title={gravandoAudio ? 'Parar gravação e enviar' : 'Falar uma frase por voz'}
+              >
+                {gravandoAudio ? '⏹️' : '🎙️'}
+              </button>
+
+              <button
+                type="button"
+                onClick={abrirLiveConversation}
+                className={`${styles.liveLaunchBtn} ${
+                  escopo === 'pessoal' ? styles.liveLaunchBtnPessoal : ''
+                }`}
+                style={{ flexShrink: 0 }}
+                title="Conversa Direta Ao Vivo (ida-e-volta contínua com a Ev)"
+              >
+                <span>🎧</span>
+                <span>Live</span>
+              </button>
+
               <input
                 type="text"
                 className="input"
                 style={{
                   flex: 1,
+                  minWidth: '200px',
                   borderRadius: '9999px',
                   padding: '12px 18px',
                   backgroundColor: '#f8fafc',
@@ -1057,7 +1571,7 @@ export default function MusePage() {
               <button
                 type="submit"
                 className={`btn ${escopo === 'pessoal' ? 'btn-primary' : 'btn-emerald'}`}
-                style={{ borderRadius: '9999px', padding: '12px 22px' }}
+                style={{ borderRadius: '9999px', padding: '12px 22px', flexShrink: 0 }}
                 disabled={enviando || !input.trim()}
               >
                 {enviando ? 'Enviando...' : 'Enviar ➤'}
@@ -1261,6 +1775,301 @@ export default function MusePage() {
             salvarChatLocal(chatStorageKey, [], input)
           }}
         />
+      )}
+
+      {/* OVERLAY DE CONVERSA DIRETA AO VIVO (LIVE CONVERSATION CONTÍNUA COM A EV) */}
+      {liveAberto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Conversa Direta Ao Vivo com ${nomeMuseAtivo}`}
+          className={styles.liveOverlayBackdrop}
+        >
+          <div className={styles.liveCard}>
+            <div
+              className={`${styles.liveAuroraBg} ${
+                livePhase === 'speaking' ? styles.liveAuroraSpeaking : ''
+              }`}
+            />
+
+            <div className={styles.liveContentLayer}>
+              {/* Topo do Card Live */}
+              <div
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 12px',
+                      borderRadius: '9999px',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      backgroundColor: '#ecfdf5',
+                      color: '#047857',
+                      border: '1px solid #a7f3d0',
+                    }}
+                  >
+                    🎧 Conversa Direta Ao Vivo
+                  </span>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      fontSize: '0.73rem',
+                      fontWeight: 600,
+                      backgroundColor: escopo === 'pessoal' ? '#eef2ff' : '#f8fafc',
+                      color: escopo === 'pessoal' ? '#4338ca' : '#475569',
+                      border: '1px solid #e2e8f0',
+                    }}
+                  >
+                    {escopo === 'pessoal' ? '🔒 Pessoal' : `🏠 ${familia.nome || 'Família'}`}
+                    {liveTurnosCount > 0 ? ` • ${liveTurnosCount} turnos` : ''}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={encerrarLiveConversation}
+                  title="Encerrar Live"
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '50%',
+                    border: '1px solid #e2e8f0',
+                    backgroundColor: '#ffffff',
+                    color: '#475569',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Halo Aurora + Avatar Vivo da Ev */}
+              <div
+                className={`${styles.liveAvatarHalo} ${
+                  livePhase === 'speaking'
+                    ? styles.liveAvatarHaloSpeaking
+                    : livePhase === 'thinking'
+                    ? styles.liveAvatarHaloThinking
+                    : ''
+                }`}
+              >
+                <MuseAvatar
+                  config={avatarAtivo}
+                  state={
+                    livePhase === 'listening'
+                      ? 'listening'
+                      : livePhase === 'thinking'
+                      ? 'thinking'
+                      : livePhase === 'speaking'
+                      ? 'speaking'
+                      : 'idle'
+                  }
+                  size={150}
+                  escopo={escopo}
+                />
+              </div>
+
+              {/* Status Dinâmico + Ondas Animadas de Voz */}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                <div
+                  style={{
+                    padding: '6px 16px',
+                    borderRadius: '9999px',
+                    fontSize: '0.92rem',
+                    fontWeight: 800,
+                    backgroundColor:
+                      livePhase === 'speaking'
+                        ? '#fdf2f8'
+                        : livePhase === 'thinking'
+                        ? '#eff6ff'
+                        : livePhase === 'listening'
+                        ? '#ecfdf5'
+                        : '#f1f5f9',
+                    color:
+                      livePhase === 'speaking'
+                        ? '#be185d'
+                        : livePhase === 'thinking'
+                        ? '#1d4ed8'
+                        : livePhase === 'listening'
+                        ? '#047857'
+                        : '#475569',
+                    border: `1px solid ${
+                      livePhase === 'speaking'
+                        ? '#fbcfe8'
+                        : livePhase === 'thinking'
+                        ? '#bfdbfe'
+                        : livePhase === 'listening'
+                        ? '#a7f3d0'
+                        : '#cbd5e1'
+                    }`,
+                  }}
+                >
+                  {livePhase === 'listening' && '🎙️ Ouvindo você...'}
+                  {livePhase === 'thinking' && '✨ Pensando...'}
+                  {livePhase === 'speaking' && `🌸 ${nomeMuseAtivo} falando...`}
+                  {livePhase === 'paused' && '⏸️ Conversa em pausa'}
+                  {livePhase === 'unsupported' && '⚠️ Reconhecimento de voz indisponível'}
+                </div>
+
+                <div className={styles.liveWaveRow} aria-hidden="true">
+                  {[0, 0.12, 0.24, 0.36, 0.24, 0.12, 0].map((delay, idx) => {
+                    const barPhaseClass =
+                      livePhase === 'listening'
+                        ? styles.liveWaveBarListening
+                        : livePhase === 'thinking'
+                        ? styles.liveWaveBarThinking
+                        : livePhase === 'speaking'
+                        ? styles.liveWaveBarSpeaking
+                        : styles.liveWaveBarPaused
+                    return (
+                      <span
+                        key={`wave-${idx}`}
+                        className={`${styles.liveWaveBar} ${barPhaseClass}`}
+                        style={{ animationDelay: `${delay}s` }}
+                      />
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Transcrição Ao Vivo & Resposta da Ev */}
+              <div
+                style={{
+                  width: '100%',
+                  padding: '16px 18px',
+                  borderRadius: '20px',
+                  backgroundColor: 'rgba(248, 250, 252, 0.92)',
+                  border: '1px solid #e2e8f0',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  textAlign: 'left',
+                  minHeight: '96px',
+                  maxHeight: '190px',
+                  overflowY: 'auto',
+                }}
+              >
+                {liveTranscricao ? (
+                  <div style={{ fontSize: '0.92rem', color: '#0f172a', fontWeight: 600 }}>
+                    <span style={{ color: '#059669', fontSize: '0.78rem', fontWeight: 700 }}>
+                      VOCÊ (ao vivo):{' '}
+                    </span>
+                    “{liveTranscricao}”
+                  </div>
+                ) : liveUltimaFalaUsuario ? (
+                  <div style={{ fontSize: '0.86rem', color: '#334155' }}>
+                    <span style={{ color: '#059669', fontSize: '0.76rem', fontWeight: 700 }}>
+                      VOCÊ:{' '}
+                    </span>
+                    “{liveUltimaFalaUsuario}”
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      fontSize: '0.86rem',
+                      color: '#64748b',
+                      textAlign: 'center',
+                      margin: 'auto 0',
+                    }}
+                  >
+                    Pode falar naturalmente! Assim que a {nomeMuseAtivo} responder, o microfone
+                    volta a te ouvir sozinho.
+                  </div>
+                )}
+
+                {liveUltimaRespostaEv && (
+                  <div
+                    style={{
+                      paddingTop: '8px',
+                      borderTop: '1px solid #e2e8f0',
+                      fontSize: '0.9rem',
+                      color: '#0f172a',
+                      lineHeight: 1.48,
+                    }}
+                  >
+                    <span style={{ color: '#be185d', fontSize: '0.76rem', fontWeight: 700 }}>
+                      🌸 {nomeMuseAtivo.toUpperCase()}:{' '}
+                    </span>
+                    {liveUltimaRespostaEv}
+                  </div>
+                )}
+              </div>
+
+              {liveErro && (
+                <div
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '14px',
+                    backgroundColor: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    color: '#92400e',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {liveErro}
+                </div>
+              )}
+
+              {/* Controles Claros: Interromper / Pausar / Retomar e Encerrar Live */}
+              <div
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                  paddingTop: '4px',
+                }}
+              >
+                {livePhase === 'speaking' && (
+                  <button
+                    type="button"
+                    onClick={interromperEvEFalarAgora}
+                    className="btn btn-emerald"
+                    style={{ borderRadius: '9999px', padding: '10px 18px' }}
+                  >
+                    ✋ Interromper & Falar
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={alternarPausaLive}
+                  className="btn btn-secondary"
+                  style={{ borderRadius: '9999px', padding: '10px 18px' }}
+                  disabled={livePhase === 'unsupported'}
+                >
+                  {livePhase === 'paused' ? '▶️ Retomar Live' : '⏸️ Pausar / Interromper'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={encerrarLiveConversation}
+                  className="btn btn-danger"
+                  style={{ borderRadius: '9999px', padding: '10px 20px' }}
+                >
+                  ✕ Encerrar Live
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

@@ -23,7 +23,8 @@ function getCandidateBaseUrls(): string[] {
 async function proxyMuseRequest(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params
-    const subPath = Array.isArray(path) ? path.join('/') : String(path || '')
+    const rawSubPath = Array.isArray(path) ? path.join('/') : String(path || '')
+    const subPath = rawSubPath === 'chat' ? 'agent' : rawSubPath
     const urlObj = new URL(req.url)
     const search = urlObj.search || ''
 

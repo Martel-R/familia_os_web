@@ -1,14 +1,28 @@
 import { NextResponse } from 'next/server'
-import { createSupabaseAdmin } from '@/lib/supabase/admin'
+import { createSupabaseAdmin, DEFAULT_FAMILIA_ID } from '@/lib/supabase/admin'
 
 const supabase = createSupabaseAdmin()
 
-async function obterConfiguracao() {
-  const { data } = await supabase
+async function obterConfiguracao(familiaId?: string | null) {
+  const configId =
+    !familiaId || familiaId === DEFAULT_FAMILIA_ID
+      ? 'evolution_whatsapp'
+      : `evolution_whatsapp:${familiaId}`
+
+  let { data } = await supabase
     .from('configuracoes_casa')
     .select('valor')
-    .eq('id', 'evolution_whatsapp')
+    .eq('id', configId)
     .maybeSingle()
+
+  if (!data && configId !== 'evolution_whatsapp') {
+    const fallback = await supabase
+      .from('configuracoes_casa')
+      .select('valor')
+      .eq('id', 'evolution_whatsapp')
+      .maybeSingle()
+    data = fallback.data
+  }
 
   if (!data?.valor?.serverUrl || !data?.valor?.apiKey) {
     throw new Error('Evolution API não configurada. Configure o servidor e a API Key primeiro.')
@@ -19,8 +33,8 @@ async function obterConfiguracao() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { acao } = body // 'create' | 'connect' | 'status' | 'logout'
-    const config = await obterConfiguracao()
+    const { acao, familiaId } = body // 'create' | 'connect' | 'status' | 'logout'
+    const config = await obterConfiguracao(familiaId)
     const { serverUrl, apiKey, instanceName } = config
 
     const headers = {

@@ -148,6 +148,25 @@ export function Header({ onToggleMobileMenu }: HeaderProps) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {usuarioAtual?.perfil === 'pai_admin' && (
+            <Link
+              href="/vinculos"
+              className="btn btn-secondary"
+              style={{
+                padding: '7px 13px',
+                fontSize: '0.78rem',
+                borderRadius: '9999px',
+                textDecoration: 'none',
+                borderColor: '#a7f3d0',
+                backgroundColor: '#f0fdf4',
+                color: '#047857',
+              }}
+              title="Gerenciar vínculos de contas e integrações da família"
+            >
+              <span>🔗</span>
+              <span>Vínculos & Contas</span>
+            </Link>
+          )}
           <a
             href="/api/download/apk"
             download="familia-os.apk"

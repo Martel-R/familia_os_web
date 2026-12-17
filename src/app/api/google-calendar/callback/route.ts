@@ -5,9 +5,14 @@ import { supabase } from '@/lib/supabase/client'
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code')
   const errorParam = req.nextUrl.searchParams.get('error')
+  const stateParam = req.nextUrl.searchParams.get('state')
 
   const origin = getPublicOrigin(req)
-  const redirectPage = `${origin}/eventos`
+  const safePath =
+    stateParam && stateParam.startsWith('/') && !stateParam.startsWith('//')
+      ? stateParam
+      : '/eventos'
+  const redirectPage = `${origin}${safePath}`
 
   if (errorParam || !code) {
     return NextResponse.redirect(`${redirectPage}?google_error=${encodeURIComponent(errorParam || 'Autorização negada')}`)

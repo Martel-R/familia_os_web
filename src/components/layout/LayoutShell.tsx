@@ -6,6 +6,7 @@ import styles from './layout.module.css'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { ChatFlutuante } from '@/components/chat/ChatFlutuante'
+import { AdminAccountLinksModal } from '@/components/onboarding/AdminAccountLinksModal'
 import { FamiliaProvider } from '@/lib/tenant/FamiliaContext'
 import { VaultProvider } from '@/lib/crypto/VaultContext'
 
@@ -49,6 +50,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             <main className={styles.conteudo}>{children}</main>
           </div>
           {!isMusePage && <ChatFlutuante />}
+          <AdminAccountLinksModal />
         </div>
       </VaultProvider>
     </FamiliaProvider>

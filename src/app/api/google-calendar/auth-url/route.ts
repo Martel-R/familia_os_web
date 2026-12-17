@@ -15,8 +15,9 @@ export async function GET(req: NextRequest) {
 
   const origin = getPublicOrigin(req)
   const redirectUriDynamic = `${origin}/api/google-calendar/callback`
+  const returnTo = req.nextUrl.searchParams.get('returnTo') || undefined
 
-  const url = gerarAuthUrlGoogle(redirectUriDynamic)
+  const url = gerarAuthUrlGoogle(redirectUriDynamic, returnTo)
 
   return NextResponse.json({
     configured: true,

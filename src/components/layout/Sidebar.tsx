@@ -26,6 +26,7 @@ const ITENS_MENU: ItemNavegacao[] = [
   { rotulo: 'Itens da Casa', caminho: '/inventario', icone: '📦', corAtiva: 'blue' },
   { rotulo: 'Contatos Úteis', caminho: '/contatos', icone: '📞', corAtiva: 'blue' },
   { rotulo: 'Cofre da Família', caminho: '/cofre', icone: '🔐', corAtiva: 'blue' },
+  { rotulo: 'Vínculos & Contas', caminho: '/vinculos', icone: '🔗', corAtiva: 'emerald' },
   { rotulo: 'Mural de Fotos', caminho: '/mural', icone: '🖼️', corAtiva: 'blue' },
 ]
 

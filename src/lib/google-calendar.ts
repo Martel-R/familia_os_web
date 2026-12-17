@@ -37,7 +37,7 @@ export function getPublicOrigin(req: NextRequest): string {
   return req.nextUrl.origin.replace(/\/$/, '')
 }
 
-export function gerarAuthUrlGoogle(redirectUriOverride?: string): string {
+export function gerarAuthUrlGoogle(redirectUriOverride?: string, state?: string): string {
   const { clientId, redirectUri } = getGoogleOAuthCredentials()
   const uri = redirectUriOverride || redirectUri
 
@@ -55,6 +55,10 @@ export function gerarAuthUrlGoogle(redirectUriOverride?: string): string {
     access_type: 'offline',
     prompt: 'consent',
   })
+
+  if (state) {
+    params.set('state', state)
+  }
 
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
 }
