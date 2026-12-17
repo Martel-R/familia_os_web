@@ -211,7 +211,7 @@ export default function DashboardPage() {
             className="btn btn-secondary"
             style={{ borderRadius: '9999px', padding: '10px 16px' }}
           >
-            + Novo Gasto
+            🏦 Finanças &amp; Open Finance
           </Link>
           <Link
             href="/rotinas"
@@ -263,9 +263,17 @@ export default function DashboardPage() {
           >
             R$ {balancoLivre.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '8px' }}>
-            Entradas menos despesas de {mesAtualInfo.nomeMes.toLowerCase()}
-          </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', gap: '8px' }}>
+            <p style={{ fontSize: '0.8rem', color: '#64748b' }}>
+              Entradas menos despesas de {mesAtualInfo.nomeMes.toLowerCase()}
+            </p>
+            <Link
+              href="/financas"
+              style={{ fontSize: '0.78rem', fontWeight: 600, color: '#047857', whiteSpace: 'nowrap' }}
+            >
+              Open Finance →
+            </Link>
+          </div>
         </div>
 
         <div className="card">
@@ -294,9 +302,17 @@ export default function DashboardPage() {
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a' }}>
             R$ {contasPendentes.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '8px' }}>
-            Aguardando pagamento em {mesAtualInfo.rotuloMesAno}
-          </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', gap: '8px' }}>
+            <p style={{ fontSize: '0.8rem', color: '#64748b' }}>
+              Aguardando pagamento em {mesAtualInfo.rotuloMesAno}
+            </p>
+            <Link
+              href="/financas"
+              style={{ fontSize: '0.78rem', fontWeight: 600, color: '#b45309', whiteSpace: 'nowrap' }}
+            >
+              Ver contas →
+            </Link>
+          </div>
         </div>
 
         <div className="card">

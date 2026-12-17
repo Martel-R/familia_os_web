@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import { useFamilia, DEFAULT_FAMILIA_ID } from '@/lib/tenant/FamiliaContext'
 
 interface ContaBancaria {
   id: string
@@ -45,7 +46,56 @@ interface Transacao {
   cofrinho_id?: string
   recorrencia_id?: string
   comprovante_url?: string
+  observacoes?: string | null
+  categoria?: string | null
 }
+
+interface OpenFinanceConexaoPluggy {
+  id: string
+  provider?: string
+  instituicao?: string
+  status?: string
+  last_sync_at?: string | null
+}
+
+interface OpenFinanceContaCaixa {
+  id: string
+  nome: string
+  tipo?: string
+  saldo: number
+  conectado_pluggy?: boolean
+}
+
+interface OpenFinanceCartaoCredito {
+  id: string
+  nome: string
+  tipo?: string
+  saldo: number
+}
+
+interface OpenFinanceResumoRemoto {
+  saldo_caixa?: number
+  entradas_mes?: number
+  despesas_pagas_mes?: number
+  despesas_projetadas_mes?: number
+  patrimonio_ativos?: number
+}
+
+interface OpenFinanceStatus {
+  configurado: boolean
+  online: boolean
+  public_url?: string
+  base_url?: string
+  workspace_id?: string
+  last_sync_at?: string | null
+  conexoes_pluggy?: OpenFinanceConexaoPluggy[]
+  contas_caixa?: OpenFinanceContaCaixa[]
+  cartoes_credito?: OpenFinanceCartaoCredito[]
+  resumo_remoto?: OpenFinanceResumoRemoto | null
+  erro?: string
+}
+
+type FiltroRapidoTransacao = 'todos' | 'entradas' | 'pagas' | 'a_pagar'
 
 interface ItemContracheque {
   descricao: string
@@ -87,52 +137,162 @@ function ehAvisoInformativoLimite(descricao?: string | null): boolean {
   )
 }
 
-function obterContextoMesAtual() {
-  const hojeIso = new Intl.DateTimeFormat('en-CA', {
+function limparObservacaoFinanceira(obs?: string | null): string {
+  if (!obs) return ''
+  return obs
+    .replace(
+      /\[\s*(?:SECURO_TX|PLUGGY_TX|EMAIL|FORNECEDOR|THREAD|MSG_ID|ACCOUNT_ID|ITEM_ID)\s*:[^\]]*\]/gi,
+      ''
+    )
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '')
+    .replace(/(?:\s*[|•]\s*){2,}/g, ' • ')
+    .replace(/^[\s|•:;,-]+|[\s|•:;,-]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+function obterOrigemObservacao(obs?: string | null): {
+  pluggySecuro: boolean
+  gmail: boolean
+} {
+  const texto = obs || ''
+  return {
+    pluggySecuro: /SECURO_TX|PLUGGY|USESECURO/i.test(texto),
+    gmail: /EMAIL:|GMAIL/i.test(texto),
+  }
+}
+
+function formatarDataIsoBr(iso?: string | null): string {
+  if (!iso) return '-'
+  const base = iso.slice(0, 10)
+  const partes = base.split('-')
+  if (partes.length !== 3) return iso
+  return `${partes[2]}/${partes[1]}/${partes[0]}`
+}
+
+const NOMES_MESES_PT = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+]
+
+function obterUltimoDiaMes(ano: number, mes: number): number {
+  if (mes === 2) {
+    const bissexto = (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0
+    return bissexto ? 29 : 28
+  }
+  return [4, 6, 9, 11].includes(mes) ? 30 : 31
+}
+
+function obterHojeBelemIso(): string {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Belem',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).format(new Date())
-  const [anoStr, mesStr] = hojeIso.split('-')
+}
+
+function formatarIsoSyncBelem(iso?: string | null): string {
+  if (!iso) return 'Ainda não sincronizado'
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return iso
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Belem',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(dt)
+}
+
+function construirContextoMes(prefixoAnoMes: string, hojeIsoRef = '') {
+  if (!prefixoAnoMes || !/^\d{4}-\d{2}$/.test(prefixoAnoMes)) {
+    return {
+      hojeIso: hojeIsoRef,
+      inicioMes: '',
+      fimMes: '',
+      prefixoMes: '',
+      nomeMes: 'Mês Atual',
+      rotuloLongo: 'Mês Atual',
+      rotuloCurto: 'Mês Atual',
+      ehMesAtual: true,
+    }
+  }
+  const [anoStr, mesStr] = prefixoAnoMes.split('-')
   const ano = Number(anoStr)
   const mes = Number(mesStr)
-  const ultimoDia = new Date(ano, mes, 0).getDate()
+  const ultimoDia = obterUltimoDiaMes(ano, mes)
   const inicioMes = `${anoStr}-${mesStr}-01`
   const fimMes = `${anoStr}-${mesStr}-${String(ultimoDia).padStart(2, '0')}`
-  const prefixoMes = `${anoStr}-${mesStr}`
-  const nomes = [
-    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
-  ]
-  const nomeMes = nomes[mes - 1] || mesStr
+  const nomeMes = NOMES_MESES_PT[mes - 1] || mesStr
+  const ehMesAtual = Boolean(!hojeIsoRef || hojeIsoRef.startsWith(prefixoAnoMes))
   return {
-    hojeIso,
+    hojeIso: hojeIsoRef,
     inicioMes,
     fimMes,
-    prefixoMes,
+    prefixoMes: prefixoAnoMes,
     nomeMes,
     rotuloLongo: `${nomeMes} de ${anoStr}`,
     rotuloCurto: `${nomeMes.slice(0, 3)}/${anoStr.slice(2)}`,
+    ehMesAtual,
   }
 }
 
+function deslocarMesPrefixo(prefixoAnoMes: string, deltaMeses: number): string {
+  if (!prefixoAnoMes || !/^\d{4}-\d{2}$/.test(prefixoAnoMes)) return prefixoAnoMes
+  const [anoStr, mesStr] = prefixoAnoMes.split('-')
+  const totalMeses = Number(anoStr) * 12 + (Number(mesStr) - 1) + deltaMeses
+  const novoAno = Math.floor(totalMeses / 12)
+  const novoMes = (totalMeses % 12) + 1
+  return `${String(novoAno).padStart(4, '0')}-${String(novoMes).padStart(2, '0')}`
+}
+
 export default function FinancasPage() {
-  const [mesAtual, setMesAtual] = useState({
-    hojeIso: '',
-    inicioMes: '',
-    fimMes: '',
-    prefixoMes: '',
-    nomeMes: 'Mês Atual',
-    rotuloLongo: 'Mês Atual',
-    rotuloCurto: 'Mês Atual',
-  })
+  const { familiaId } = useFamilia()
+  const activeFamiliaId = familiaId || DEFAULT_FAMILIA_ID
+
+  const [hojeBelemIso, setHojeBelemIso] = useState('')
+  const [mesAtualReal, setMesAtualReal] = useState('')
+  const [mesSelecionado, setMesSelecionado] = useState('')
+  const mesAtual = construirContextoMes(mesSelecionado, hojeBelemIso)
+
   const [transacoes, setTransacoes] = useState<Transacao[]>([])
   const [cofrinhos, setCofrinhos] = useState<Cofrinho[]>([])
   const [contas, setContas] = useState<ContaBancaria[]>([])
   const [recorrentes, setRecorrentes] = useState<DespesaRecorrente[]>([])
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
+
+  // Open Finance — Pluggy & UseSecuro
+  const [openFinanceStatus, setOpenFinanceStatus] = useState<OpenFinanceStatus | null>(null)
+  const [ultimaSyncTexto, setUltimaSyncTexto] = useState('Verificando...')
+  const [carregandoOpenFinance, setCarregandoOpenFinance] = useState(true)
+  const [sincronizandoOpenFinance, setSincronizandoOpenFinance] = useState<false | 'sync' | 'pluggy'>(false)
+  const [feedbackOpenFinance, setFeedbackOpenFinance] = useState<{
+    tipo: 'sucesso' | 'erro' | 'info'
+    texto: string
+  } | null>(null)
+  const [modalConfigOfAberto, setModalConfigOfAberto] = useState(false)
+  const [ofBaseUrl, setOfBaseUrl] = useState('https://bank.raevan.com.br')
+  const [ofWorkspaceId, setOfWorkspaceId] = useState('')
+  const [ofPatToken, setOfPatToken] = useState('')
+  const [salvandoConfigOf, setSalvandoConfigOf] = useState(false)
+
+  // Filtros rápidos, busca e exclusão na tabela de lançamentos
+  const [filtroRapido, setFiltroRapido] = useState<FiltroRapidoTransacao>('todos')
+  const [buscaTransacao, setBuscaTransacao] = useState('')
+  const [excluindoTransacaoId, setExcluindoTransacaoId] = useState<string | null>(null)
 
   // Paginação da tabela de transações (20 registros por página)
   const ITENS_POR_PAGINA = 20
@@ -209,14 +369,85 @@ export default function FinancasPage() {
   const [editContaId, setEditContaId] = useState('')
   const [salvandoEdicao, setSalvandoEdicao] = useState(false)
 
-  const carregarDados = async () => {
+  const carregarStatusOpenFinance = useCallback(async (famId: string) => {
+    try {
+      setCarregandoOpenFinance(true)
+      const res = await fetch(
+        `/api/muse/finance/openfinance/status?familia_id=${encodeURIComponent(famId)}`,
+        { cache: 'no-store' }
+      )
+      const texto = await res.text()
+      let json: OpenFinanceStatus | null = null
+      try {
+        json = JSON.parse(texto)
+      } catch {
+        json = null
+      }
+
+      if (res.ok && json) {
+        setOpenFinanceStatus(json)
+        const syncIso =
+          json.last_sync_at ||
+          (Array.isArray(json.conexoes_pluggy)
+            ? json.conexoes_pluggy.find((c) => c.last_sync_at)?.last_sync_at
+            : null) ||
+          null
+        setUltimaSyncTexto(formatarIsoSyncBelem(syncIso))
+        if (json.public_url || json.base_url) {
+          setOfBaseUrl(json.public_url || json.base_url || 'https://bank.raevan.com.br')
+        }
+        if (json.workspace_id) {
+          setOfWorkspaceId(json.workspace_id)
+        }
+      } else {
+        setOpenFinanceStatus({
+          configurado: false,
+          online: false,
+          public_url: 'https://bank.raevan.com.br',
+        })
+        setUltimaSyncTexto('Indisponível')
+      }
+    } catch (err) {
+      console.error('Falha ao consultar status Open Finance:', err)
+      setOpenFinanceStatus({
+        configurado: false,
+        online: false,
+        public_url: 'https://bank.raevan.com.br',
+      })
+      setUltimaSyncTexto('Indisponível')
+    } finally {
+      setCarregandoOpenFinance(false)
+    }
+  }, [])
+
+  const carregarDados = async (mesAlvoParam?: string) => {
     try {
       setCarregando(true)
 
-      const { data: contasData } = await supabase
-        .from('contas_bancarias')
-        .select('*')
-        .order('nome', { ascending: true })
+      const hojeIso = hojeBelemIso || obterHojeBelemIso()
+      const prefixoReal = hojeIso.slice(0, 7)
+      if (!hojeBelemIso) setHojeBelemIso(hojeIso)
+      if (!mesAtualReal) setMesAtualReal(prefixoReal)
+
+      const mesEfetivo = mesAlvoParam || mesSelecionado || prefixoReal
+      if (mesEfetivo !== mesSelecionado) {
+        setMesSelecionado(mesEfetivo)
+      }
+      const ctxMes = construirContextoMes(mesEfetivo, hojeIso)
+      setDataVencimento((prev) => prev || (ctxMes.ehMesAtual ? hojeIso : ctxMes.inicioMes))
+
+      const [{ data: contasData }, { data: cofrinhosData }, { data: recData }, { data: transacoesData }] =
+        await Promise.all([
+          supabase.from('contas_bancarias').select('*').order('nome', { ascending: true }),
+          supabase.from('cofrinhos').select('*').order('nome', { ascending: true }),
+          supabase.from('despesas_recorrentes').select('*').order('nome', { ascending: true }),
+          supabase
+            .from('transacoes_financeiras')
+            .select('*')
+            .gte('data_vencimento', ctxMes.inicioMes)
+            .lte('data_vencimento', ctxMes.fimMes)
+            .order('data_vencimento', { ascending: true }),
+        ])
 
       if (contasData) {
         setContas(contasData)
@@ -229,33 +460,13 @@ export default function FinancasPage() {
         }
       }
 
-      const { data: cofrinhosData } = await supabase
-        .from('cofrinhos')
-        .select('*')
-        .order('nome', { ascending: true })
-
       if (cofrinhosData) {
         setCofrinhos(cofrinhosData)
       }
 
-      const { data: recData } = await supabase
-        .from('despesas_recorrentes')
-        .select('*')
-        .order('nome', { ascending: true })
-
       if (recData) {
         setRecorrentes(recData)
       }
-
-      const ctxMes = obterContextoMesAtual()
-      setMesAtual(ctxMes)
-      setDataVencimento((prev) => prev || ctxMes.hojeIso)
-      const { data: transacoesData } = await supabase
-        .from('transacoes_financeiras')
-        .select('*')
-        .gte('data_vencimento', ctxMes.inicioMes)
-        .lte('data_vencimento', ctxMes.fimMes)
-        .order('data_vencimento', { ascending: true })
 
       if (transacoesData) {
         setTransacoes(transacoesData)
@@ -268,29 +479,150 @@ export default function FinancasPage() {
   }
 
   useEffect(() => {
-    carregarDados()
+    const hojeIso = obterHojeBelemIso()
+    const prefixoReal = hojeIso.slice(0, 7)
+    setHojeBelemIso(hojeIso)
+    setMesAtualReal(prefixoReal)
+    setMesSelecionado(prefixoReal)
+    carregarDados(prefixoReal)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Resumo consolidado SEMPRE do mês atual (ignorando avisos informativos de limite bancário)
+  useEffect(() => {
+    carregarStatusOpenFinance(activeFamiliaId)
+  }, [activeFamiliaId, carregarStatusOpenFinance])
+
+  const handleTrocarMes = async (novoPrefixoMes: string) => {
+    if (!novoPrefixoMes || novoPrefixoMes === mesSelecionado) return
+    setMesSelecionado(novoPrefixoMes)
+    setPaginaAtual(1)
+    await carregarDados(novoPrefixoMes)
+  }
+
+  const handleSincronizarOpenFinance = async (triggerPluggy: boolean) => {
+    if (sincronizandoOpenFinance) return
+    const hojeIso = hojeBelemIso || obterHojeBelemIso()
+    const mesAlvo = mesSelecionado || hojeIso.slice(0, 7)
+
+    setSincronizandoOpenFinance(triggerPluggy ? 'pluggy' : 'sync')
+    setFeedbackOpenFinance(null)
+    try {
+      const res = await fetch('/api/muse/finance/openfinance/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          familia_id: activeFamiliaId,
+          mes: mesAlvo,
+          trigger_pluggy: triggerPluggy,
+        }),
+      })
+      const texto = await res.text()
+      let json: any = {}
+      try {
+        json = JSON.parse(texto)
+      } catch {
+        json = { error: texto }
+      }
+
+      if (!res.ok || json.sucesso === false) {
+        throw new Error(
+          json.mensagem || json.detail || json.error || `Falha na sincronização (${res.status})`
+        )
+      }
+
+      const resumoSync =
+        json.mensagem ||
+        `Sincronização concluída (${json.mes || mesAlvo}): ${json.novas_transacoes ?? 0} novas transações, ${json.transacoes_atualizadas ?? 0} atualizadas e ${json.contas_sincronizadas ?? 0} contas sincronizadas.`
+
+      setFeedbackOpenFinance({
+        tipo: 'sucesso',
+        texto: resumoSync,
+      })
+
+      await Promise.all([
+        carregarDados(mesAlvo),
+        carregarStatusOpenFinance(activeFamiliaId),
+      ])
+    } catch (err: any) {
+      setFeedbackOpenFinance({
+        tipo: 'erro',
+        texto: err?.message || 'Erro ao sincronizar com Pluggy / UseSecuro.',
+      })
+    } finally {
+      setSincronizandoOpenFinance(false)
+    }
+  }
+
+  const handleSalvarConfigOpenFinance = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!ofBaseUrl.trim() || salvandoConfigOf) return
+
+    setSalvandoConfigOf(true)
+    setFeedbackOpenFinance(null)
+    try {
+      const res = await fetch('/api/muse/finance/openfinance/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          familia_id: activeFamiliaId,
+          base_url: ofBaseUrl.trim(),
+          workspace_id: ofWorkspaceId.trim(),
+          pat_token: ofPatToken.trim(),
+        }),
+      })
+      const texto = await res.text()
+      let json: any = {}
+      try {
+        json = JSON.parse(texto)
+      } catch {
+        json = { error: texto }
+      }
+
+      if (!res.ok || json.sucesso === false) {
+        throw new Error(
+          json.mensagem || json.detail || json.error || `Erro ao salvar configuração (${res.status})`
+        )
+      }
+
+      setModalConfigOfAberto(false)
+      setOfPatToken('')
+      setFeedbackOpenFinance({
+        tipo: 'sucesso',
+        texto: json.mensagem || 'Conexão Open Finance (UseSecuro / Pluggy) configurada com sucesso!',
+      })
+      await carregarStatusOpenFinance(activeFamiliaId)
+    } catch (err: any) {
+      setFeedbackOpenFinance({
+        tipo: 'erro',
+        texto: err?.message || 'Falha ao salvar configuração Open Finance.',
+      })
+    } finally {
+      setSalvandoConfigOf(false)
+    }
+  }
+
+  // Lançamentos válidos do mês selecionado (ignorando avisos informativos de limite bancário)
   const transacoesMesAtual = transacoes.filter(
     (t) =>
-      (t.data_vencimento || '').startsWith(mesAtual.prefixoMes) &&
+      (!mesAtual.prefixoMes || (t.data_vencimento || '').startsWith(mesAtual.prefixoMes)) &&
       !ehAvisoInformativoLimite(t.descricao)
   )
 
   const contasPendentesMesNomes = transacoesMesAtual
     .filter((t) => t.tipo !== 'receita' && t.status !== 'pago')
-    .map((t) => t.descricao)
+    .map((t) => limparObservacaoFinanceira(t.descricao) || t.descricao)
 
   const resumoMesAtual = transacoesMesAtual.reduce(
     (acc, t) => {
       const v = Number(t.valor) || 0
       if (t.tipo === 'receita') {
         acc.receitas += v
+        acc.qtdEntradas += 1
       } else {
         acc.despesasTotal += v
         if (t.status === 'pago') {
           acc.despesasPagas += v
+          acc.qtdPagas += 1
         } else {
           acc.despesasPendentes += v
           acc.qtdPendentes += 1
@@ -298,14 +630,68 @@ export default function FinancasPage() {
       }
       return acc
     },
-    { receitas: 0, despesasTotal: 0, despesasPagas: 0, despesasPendentes: 0, qtdPendentes: 0 }
+    {
+      receitas: 0,
+      despesasTotal: 0,
+      despesasPagas: 0,
+      despesasPendentes: 0,
+      qtdEntradas: 0,
+      qtdPagas: 0,
+      qtdPendentes: 0,
+    }
   )
   const saldoMesAtual = resumoMesAtual.receitas - resumoMesAtual.despesasTotal
 
-  // Cálculo da Paginação (sempre sobre os lançamentos do mês atual)
-  const totalPaginas = Math.ceil(transacoesMesAtual.length / ITENS_POR_PAGINA) || 1
-  const indiceInicio = (paginaAtual - 1) * ITENS_POR_PAGINA
-  const transacoesPaginadas = transacoesMesAtual.slice(indiceInicio, indiceInicio + ITENS_POR_PAGINA)
+  // Aplicação dos filtros rápidos + busca por descrição na tabela
+  const termoBuscaLower = buscaTransacao.trim().toLowerCase()
+  const transacoesFiltradas = transacoesMesAtual.filter((t) => {
+    if (filtroRapido === 'entradas' && t.tipo !== 'receita') return false
+    if (filtroRapido === 'pagas' && (t.tipo === 'receita' || t.status !== 'pago')) return false
+    if (filtroRapido === 'a_pagar' && (t.tipo === 'receita' || t.status === 'pago')) return false
+
+    if (termoBuscaLower) {
+      const descLimpa = (limparObservacaoFinanceira(t.descricao) || t.descricao || '').toLowerCase()
+      const obsLimpa = limparObservacaoFinanceira(t.observacoes).toLowerCase()
+      const contaNome = (contas.find((c) => c.id === t.conta_id)?.nome || '').toLowerCase()
+      if (
+        !descLimpa.includes(termoBuscaLower) &&
+        !obsLimpa.includes(termoBuscaLower) &&
+        !contaNome.includes(termoBuscaLower)
+      ) {
+        return false
+      }
+    }
+    return true
+  })
+
+  // Cálculo da Paginação sobre os lançamentos filtrados
+  const totalPaginas = Math.ceil(transacoesFiltradas.length / ITENS_POR_PAGINA) || 1
+  const paginaSegura = Math.min(paginaAtual, totalPaginas)
+  const indiceInicio = (paginaSegura - 1) * ITENS_POR_PAGINA
+  const transacoesPaginadas = transacoesFiltradas.slice(indiceInicio, indiceInicio + ITENS_POR_PAGINA)
+
+  // Métricas derivadas do status Open Finance
+  const conexoesPluggyLista = Array.isArray(openFinanceStatus?.conexoes_pluggy)
+    ? openFinanceStatus!.conexoes_pluggy!
+    : []
+  const conexoesPluggyAtivas = conexoesPluggyLista.filter(
+    (c) => !c.status || ['active', 'updated', 'ok', 'connected', 'online'].includes(c.status.toLowerCase())
+  )
+  const qtdConexoesPluggy = conexoesPluggyAtivas.length || conexoesPluggyLista.length
+  const contasCaixaOF = Array.isArray(openFinanceStatus?.contas_caixa)
+    ? openFinanceStatus!.contas_caixa!
+    : []
+  const cartoesCreditoOF = Array.isArray(openFinanceStatus?.cartoes_credito)
+    ? openFinanceStatus!.cartoes_credito!
+    : []
+  const saldoCaixaOF =
+    openFinanceStatus?.resumo_remoto?.saldo_caixa ??
+    contasCaixaOF.reduce((acc, c) => acc + (Number(c.saldo) || 0), 0)
+  const totalFaturasCartoesOF = cartoesCreditoOF.reduce(
+    (acc, c) => acc + Math.abs(Number(c.saldo) || 0),
+    0
+  )
+  const urlPainelUseSecuro = openFinanceStatus?.public_url || 'https://bank.raevan.com.br'
 
   // Cadastrar Nova Conta Bancária
   const handleCriarConta = async (e: React.FormEvent) => {
@@ -523,7 +909,7 @@ export default function FinancasPage() {
         })
         .eq('id', r.id)
 
-      const hoje = new Date().toISOString().split('T')[0]
+      const hoje = hojeBelemIso || obterHojeBelemIso()
       await supabase.from('transacoes_financeiras').insert([
         {
           descricao: `Parcela ${novoPagas}/${r.total_parcelas || '?'} - ${r.nome}`,
@@ -610,7 +996,7 @@ export default function FinancasPage() {
         },
       ])
 
-      const hoje = new Date().toISOString().split('T')[0]
+      const hoje = hojeBelemIso || obterHojeBelemIso()
       await supabase.from('transacoes_financeiras').insert([
         {
           descricao:
@@ -729,9 +1115,11 @@ export default function FinancasPage() {
     }
   }
 
-  const excluirTransacao = async (id: string) => {
-    if (!confirm('Deseja realmente excluir este lançamento financeiro?')) return
+  const excluirTransacao = async (id: string, descricaoItem?: string) => {
+    const rotulo = limparObservacaoFinanceira(descricaoItem) || descricaoItem || 'este lançamento financeiro'
+    if (!confirm(`Deseja realmente excluir "${rotulo}"?`)) return
 
+    setExcluindoTransacaoId(id)
     try {
       const { error } = await supabase
         .from('transacoes_financeiras')
@@ -741,10 +1129,12 @@ export default function FinancasPage() {
       if (error) {
         alert('Erro ao excluir: ' + error.message)
       } else {
-        await carregarDados()
+        setTransacoes((prev) => prev.filter((item) => item.id !== id))
       }
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message)
+    } finally {
+      setExcluindoTransacaoId(null)
     }
   }
 
@@ -793,7 +1183,7 @@ export default function FinancasPage() {
 
       const competencia = dadosContracheque.mes_ano_referencia || 'Competência Recente'
       const fonte = dadosContracheque.fonte_pagadora || 'Empregador'
-      const hoje = new Date().toISOString().split('T')[0]
+      const hoje = hojeBelemIso || obterHojeBelemIso()
 
       const novaReceita = {
         descricao: `Salário Líquido - ${competencia} (${fonte})`,
@@ -920,7 +1310,7 @@ export default function FinancasPage() {
       const transacoesParaInserir = dadosDoc.transacoes
         .filter((_, idx) => transacoesSelecionadas.includes(idx))
         .map((t) => {
-          const hoje = new Date().toISOString().split('T')[0]
+          const hoje = hojeBelemIso || obterHojeBelemIso()
           const isFatura = dadosDoc.tipo_documento === 'fatura_cartao'
           const dataVenc = isFatura
             ? dadosDoc.data_vencimento_fatura || hoje
@@ -995,18 +1385,24 @@ export default function FinancasPage() {
   return (
     <div>
       {/* Topo / Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em' }}>
               Finanças — {mesAtual.rotuloLongo}
             </h1>
-            <span className="badge badge-success" style={{ fontSize: '0.8rem', padding: '4px 10px' }}>
-              📅 Mês Atual
-            </span>
+            {mesAtual.ehMesAtual ? (
+              <span className="badge badge-success" style={{ fontSize: '0.8rem', padding: '4px 10px' }}>
+                📅 Mês Atual
+              </span>
+            ) : (
+              <span className="badge badge-primary" style={{ fontSize: '0.8rem', padding: '4px 10px' }}>
+                📆 Competência {mesAtual.rotuloCurto}
+              </span>
+            )}
           </div>
           <p style={{ color: 'var(--texto-secundario)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Visão focada nas entradas, contas pagas e vencimentos de {mesAtual.rotuloLongo}.
+            Visão integrada com Open Finance das entradas, contas pagas e vencimentos de {mesAtual.rotuloLongo}.
           </p>
         </div>
 
@@ -1024,6 +1420,350 @@ export default function FinancasPage() {
             💳 Importar Fatura / Extrato (IA)
           </button>
         </div>
+      </div>
+
+      {/* Card/Banner Superior: Open Finance — Pluggy & UseSecuro */}
+      <div
+        className="card"
+        style={{
+          marginBottom: '20px',
+          background: 'linear-gradient(135deg, #ffffff 0%, #f0fdf4 55%, #eff6ff 100%)',
+          borderColor: '#a7f3d0',
+          padding: '22px 24px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+            gap: '16px',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
+                🏦 Open Finance — Pluggy &amp; UseSecuro
+              </h2>
+
+              {carregandoOpenFinance && !openFinanceStatus ? (
+                <span className="badge badge-primary">⏳ Verificando conexão...</span>
+              ) : openFinanceStatus?.configurado && openFinanceStatus?.online ? (
+                <span className="badge badge-success">
+                  ● Online • {qtdConexoesPluggy}{' '}
+                  {qtdConexoesPluggy === 1 ? 'conexão Pluggy ativa' : 'conexões Pluggy ativas'}
+                </span>
+              ) : openFinanceStatus?.configurado ? (
+                <span className="badge badge-warning">⚠️ Instância UseSecuro offline</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setModalConfigOfAberto(true)}
+                  className="badge badge-warning"
+                  style={{ cursor: 'pointer' }}
+                >
+                  ⚙️ Configurar
+                </button>
+              )}
+
+              {conexoesPluggyLista.map((cx) => (
+                <span
+                  key={cx.id}
+                  className="badge"
+                  style={{
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    color: '#334155',
+                    fontSize: '0.72rem',
+                  }}
+                >
+                  🔗 {cx.instituicao || cx.provider || 'Pluggy'}
+                </span>
+              ))}
+            </div>
+
+            <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+              Última sincronização: <strong>{ultimaSyncTexto}</strong>
+              {mesAtual.prefixoMes ? ` • Competência ativa: ${mesAtual.rotuloLongo}` : ''}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => handleSincronizarOpenFinance(false)}
+              disabled={Boolean(sincronizandoOpenFinance)}
+              className="btn btn-emerald"
+              style={{ padding: '9px 16px' }}
+            >
+              {sincronizandoOpenFinance === 'sync'
+                ? '⏳ Sincronizando...'
+                : '🔄 Sincronizar Pluggy / UseSecuro'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSincronizarOpenFinance(true)}
+              disabled={Boolean(sincronizandoOpenFinance)}
+              className="btn btn-secondary"
+              style={{ padding: '9px 14px', borderColor: '#93c5fd', color: '#1d4ed8', backgroundColor: '#ffffff' }}
+              title="Aciona atualização remota dos bancos conectados no Pluggy antes de importar"
+            >
+              {sincronizandoOpenFinance === 'pluggy'
+                ? '⚡ Atualizando Pluggy...'
+                : '⚡ Atualizar Bancos (Pluggy)'}
+            </button>
+
+            <a
+              href={urlPainelUseSecuro}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-secondary"
+              style={{ padding: '9px 14px', backgroundColor: '#ffffff' }}
+              title="Abrir painel UseSecuro para conectar novos bancos via widget Pluggy"
+            >
+              ↗ Painel UseSecuro
+            </a>
+
+            <button
+              type="button"
+              onClick={() => setModalConfigOfAberto(true)}
+              className="btn btn-secondary"
+              style={{ padding: '9px 12px', backgroundColor: '#ffffff' }}
+              title="Configurar URL, Workspace ID e Token PAT do UseSecuro"
+            >
+              ⚙️ Configurar Conexão
+            </button>
+          </div>
+        </div>
+
+        {/* Feedback da Sincronização / Configuração */}
+        {feedbackOpenFinance && (
+          <div
+            style={{
+              marginTop: '14px',
+              padding: '11px 14px',
+              borderRadius: 'var(--raio-md)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              fontSize: '0.84rem',
+              fontWeight: 500,
+              backgroundColor:
+                feedbackOpenFinance.tipo === 'sucesso'
+                  ? '#ecfdf5'
+                  : feedbackOpenFinance.tipo === 'erro'
+                  ? '#fef2f2'
+                  : '#eff6ff',
+              color:
+                feedbackOpenFinance.tipo === 'sucesso'
+                  ? '#065f46'
+                  : feedbackOpenFinance.tipo === 'erro'
+                  ? '#991b1b'
+                  : '#1e40af',
+              border: `1px solid ${
+                feedbackOpenFinance.tipo === 'sucesso'
+                  ? '#6ee7b7'
+                  : feedbackOpenFinance.tipo === 'erro'
+                  ? '#fecaca'
+                  : '#bfdbfe'
+              }`,
+            }}
+          >
+            <span>
+              {feedbackOpenFinance.tipo === 'sucesso' ? '✅ ' : feedbackOpenFinance.tipo === 'erro' ? '⚠️ ' : 'ℹ️ '}
+              {feedbackOpenFinance.texto}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFeedbackOpenFinance(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontWeight: 700,
+                color: 'inherit',
+                fontSize: '0.95rem',
+              }}
+              aria-label="Fechar aviso"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Cards internos: Saldo em Caixa Open Finance + Faturas Abertas dos Cartões */}
+        {(openFinanceStatus?.online || contasCaixaOF.length > 0 || cartoesCreditoOF.length > 0) && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: '14px',
+              marginTop: '16px',
+            }}
+          >
+            {/* Saldo em Caixa Open Finance */}
+            <div
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                border: '1px solid #d1fae5',
+                borderRadius: 'var(--raio-md)',
+                padding: '14px 16px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                  💰 Saldo em Caixa Open Finance
+                </span>
+                <span style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                  {contasCaixaOF.length} {contasCaixaOF.length === 1 ? 'conta' : 'contas'}
+                </span>
+              </div>
+              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
+                R$ {Number(saldoCaixaOF || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </div>
+              {contasCaixaOF.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                  {contasCaixaOF.map((cc) => (
+                    <span
+                      key={cc.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '0.74rem',
+                        padding: '3px 9px',
+                        borderRadius: '9999px',
+                        backgroundColor: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        color: '#334155',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {cc.conectado_pluggy ? '⚡' : '🏦'} {cc.nome}: R${' '}
+                      {Number(cc.saldo || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Faturas Abertas dos Cartões */}
+            <div
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                border: '1px solid #bfdbfe',
+                borderRadius: 'var(--raio-md)',
+                padding: '14px 16px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                  💳 Faturas Abertas dos Cartões
+                </span>
+                <span style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                  {cartoesCreditoOF.length} {cartoesCreditoOF.length === 1 ? 'cartão' : 'cartões'}
+                </span>
+              </div>
+              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
+                R$ {Number(totalFaturasCartoesOF || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </div>
+              {cartoesCreditoOF.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                  {cartoesCreditoOF.map((cartao) => (
+                    <span
+                      key={cartao.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '0.74rem',
+                        padding: '3px 9px',
+                        borderRadius: '9999px',
+                        backgroundColor: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        color: '#1e3a8a',
+                        fontWeight: 600,
+                      }}
+                    >
+                      💳 {cartao.nome}: R${' '}
+                      {Math.abs(Number(cartao.saldo || 0)).toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                      })}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '8px' }}>
+                  Nenhuma fatura aberta retornada pelos cartões conectados.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Barra de Navegação / Seletor de Mês (America/Belem) */}
+      <div
+        className="card"
+        style={{
+          marginBottom: '20px',
+          padding: '14px 20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '12px',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => handleTrocarMes(deslocarMesPrefixo(mesSelecionado, -1))}
+          disabled={!mesSelecionado || carregando}
+          className="btn btn-secondary"
+          style={{ padding: '8px 14px', fontSize: '0.84rem' }}
+        >
+          ◀ Mês Anterior
+        </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <span style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--texto-principal)' }}>
+            {mesAtual.rotuloLongo}
+          </span>
+          {mesAtual.ehMesAtual ? (
+            <span className="badge badge-success">Mês Atual</span>
+          ) : (
+            mesAtualReal && (
+              <button
+                type="button"
+                onClick={() => handleTrocarMes(mesAtualReal)}
+                className="btn btn-secondary"
+                style={{
+                  padding: '4px 12px',
+                  fontSize: '0.76rem',
+                  borderRadius: '9999px',
+                  borderColor: '#a7f3d0',
+                  backgroundColor: '#ecfdf5',
+                  color: '#047857',
+                }}
+              >
+                ↩ Voltar p/ Mês Atual
+              </button>
+            )
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleTrocarMes(deslocarMesPrefixo(mesSelecionado, 1))}
+          disabled={!mesSelecionado || carregando}
+          className="btn btn-secondary"
+          style={{ padding: '8px 14px', fontSize: '0.84rem' }}
+        >
+          Próximo Mês ▶
+        </button>
       </div>
 
       {/* Resumo Executivo do Mês Atual */}
@@ -1400,7 +2140,7 @@ export default function FinancasPage() {
         </form>
       </div>
 
-      {/* Lista de Transações com Paginação de 20 por página */}
+      {/* Lista de Transações com Filtros Rápidos, Busca e Paginação de 20 por página */}
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
@@ -1408,7 +2148,13 @@ export default function FinancasPage() {
               Lançamentos de {mesAtual.rotuloLongo}
             </h2>
             <p style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)', marginTop: '2px' }}>
-              Mostrando {transacoesMesAtual.length > 0 ? indiceInicio + 1 : 0} a {Math.min(indiceInicio + ITENS_POR_PAGINA, transacoesMesAtual.length)} de {transacoesMesAtual.length} lançamentos deste mês.
+              Mostrando {transacoesFiltradas.length > 0 ? indiceInicio + 1 : 0} a{' '}
+              {Math.min(indiceInicio + ITENS_POR_PAGINA, transacoesFiltradas.length)} de{' '}
+              {transacoesFiltradas.length} lançamentos
+              {transacoesFiltradas.length !== transacoesMesAtual.length
+                ? ` (filtrado de ${transacoesMesAtual.length} no mês)`
+                : ' deste mês'}
+              .
             </p>
           </div>
 
@@ -1417,20 +2163,20 @@ export default function FinancasPage() {
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <button
                 type="button"
-                onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))}
-                disabled={paginaAtual === 1}
+                onClick={() => setPaginaAtual((p) => Math.max(1, Math.min(p, totalPaginas) - 1))}
+                disabled={paginaSegura === 1}
                 className="btn btn-secondary"
                 style={{ padding: '4px 10px', fontSize: '0.8rem' }}
               >
                 ◀ Anterior
               </button>
               <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-                {paginaAtual} / {totalPaginas}
+                {paginaSegura} / {totalPaginas}
               </span>
               <button
                 type="button"
-                onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))}
-                disabled={paginaAtual >= totalPaginas}
+                onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, Math.min(p, totalPaginas) + 1))}
+                disabled={paginaSegura >= totalPaginas}
                 className="btn btn-secondary"
                 style={{ padding: '4px 10px', fontSize: '0.8rem' }}
               >
@@ -1440,9 +2186,103 @@ export default function FinancasPage() {
           )}
         </div>
 
-        {transacoesMesAtual.length === 0 && !carregando ? (
+        {/* Barra de Pills de Filtro Rápido + Campo de Busca por Descrição */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            marginBottom: '18px',
+            paddingBottom: '14px',
+            borderBottom: '1px solid var(--borda)',
+          }}
+        >
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {(
+              [
+                { id: 'todos', label: `Todos (${transacoesMesAtual.length})` },
+                { id: 'entradas', label: `Entradas (${resumoMesAtual.qtdEntradas})` },
+                { id: 'pagas', label: `Pagas (${resumoMesAtual.qtdPagas})` },
+                { id: 'a_pagar', label: `A Pagar (${resumoMesAtual.qtdPendentes})` },
+              ] as { id: FiltroRapidoTransacao; label: string }[]
+            ).map((pill) => {
+              const ativo = filtroRapido === pill.id
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => {
+                    setFiltroRapido(pill.id)
+                    setPaginaAtual(1)
+                  }}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '9999px',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: ativo ? '1px solid var(--cor-primaria)' : '1px solid var(--borda)',
+                    backgroundColor: ativo ? 'var(--cor-primaria)' : '#ffffff',
+                    color: ativo ? '#ffffff' : 'var(--texto-secundario)',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {pill.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div style={{ position: 'relative', minWidth: '250px', flex: '1 1 260px', maxWidth: '380px' }}>
+            <input
+              type="text"
+              className="input"
+              placeholder="🔍 Buscar lançamento por descrição..."
+              value={buscaTransacao}
+              onChange={(e) => {
+                setBuscaTransacao(e.target.value)
+                setPaginaAtual(1)
+              }}
+              style={{
+                padding: '8px 34px 8px 14px',
+                fontSize: '0.85rem',
+                borderRadius: '9999px',
+              }}
+            />
+            {buscaTransacao && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBuscaTransacao('')
+                  setPaginaAtual(1)
+                }}
+                title="Limpar busca"
+                style={{
+                  position: 'absolute',
+                  right: '10px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--texto-secundario)',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+
+        {transacoesFiltradas.length === 0 && !carregando ? (
           <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--texto-secundario)' }}>
-            Nenhum lançamento financeiro registrado para {mesAtual.rotuloLongo} ainda.
+            {transacoesMesAtual.length === 0
+              ? `Nenhum lançamento financeiro registrado para ${mesAtual.rotuloLongo} ainda.`
+              : 'Nenhum lançamento corresponde ao filtro ou busca atual.'}
           </div>
         ) : (
           <>
@@ -1463,23 +2303,91 @@ export default function FinancasPage() {
                   {transacoesPaginadas.map((t) => {
                     const contaVinculada = contas.find((c) => c.id === t.conta_id)
                     const isRecorrente = Boolean(t.recorrencia_id)
+                    const origemObs = obterOrigemObservacao(t.observacoes)
+                    const obsLimpa = limparObservacaoFinanceira(t.observacoes)
+                    const descricaoLimpa = limparObservacaoFinanceira(t.descricao) || t.descricao
+                    const obsRedundante =
+                      !obsLimpa ||
+                      /^(sincronizado|importado)\s+(via\s+)?(pluggy|usesecuro|open\s*finance|gmail)[./!\s-]*$/i.test(
+                        obsLimpa
+                      )
 
                     return (
                       <tr key={t.id}>
                         <td style={{ fontWeight: 500 }}>
-                          {isRecorrente && <span className="badge badge-warning" style={{ marginRight: '6px' }}>Recorrente</span>}
-                          {t.descricao}
-                          {t.comprovante_url && (
-                            <a
-                              href={t.comprovante_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn-secondary"
-                              style={{ padding: '2px 6px', fontSize: '0.7rem', marginLeft: '8px', display: 'inline-flex', alignItems: 'center', gap: '2px', textDecoration: 'none' }}
-                              title="Visualizar documento ou comprovante original"
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            {isRecorrente && (
+                              <span className="badge badge-warning" style={{ fontSize: '0.7rem', padding: '2px 8px' }}>
+                                Recorrente
+                              </span>
+                            )}
+                            <span>{descricaoLimpa}</span>
+
+                            {origemObs.pluggySecuro && (
+                              <span
+                                className="badge"
+                                style={{
+                                  backgroundColor: '#ecfdf5',
+                                  color: '#047857',
+                                  border: '1px solid #a7f3d0',
+                                  fontSize: '0.7rem',
+                                  padding: '2px 8px',
+                                }}
+                                title="Sincronizado via Open Finance (Pluggy / UseSecuro)"
+                              >
+                                🏦 Pluggy / UseSecuro
+                              </span>
+                            )}
+
+                            {origemObs.gmail && (
+                              <span
+                                className="badge"
+                                style={{
+                                  backgroundColor: '#eff6ff',
+                                  color: '#1d4ed8',
+                                  border: '1px solid #bfdbfe',
+                                  fontSize: '0.7rem',
+                                  padding: '2px 8px',
+                                }}
+                                title="Identificado via integração Gmail"
+                              >
+                                📧 Gmail
+                              </span>
+                            )}
+
+                            {t.comprovante_url && (
+                              <a
+                                href={t.comprovante_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-secondary"
+                                style={{
+                                  padding: '2px 8px',
+                                  fontSize: '0.7rem',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '3px',
+                                  textDecoration: 'none',
+                                }}
+                                title="Visualizar documento ou comprovante original"
+                              >
+                                📄 Anexo
+                              </a>
+                            )}
+                          </div>
+
+                          {!obsRedundante && (
+                            <div
+                              style={{
+                                fontSize: '0.74rem',
+                                color: 'var(--texto-secundario)',
+                                fontWeight: 400,
+                                marginTop: '4px',
+                                lineHeight: 1.35,
+                              }}
                             >
-                              📄 Anexo
-                            </a>
+                              {obsLimpa}
+                            </div>
                           )}
                         </td>
                         <td>
@@ -1496,7 +2404,7 @@ export default function FinancasPage() {
                             <span style={{ color: 'var(--texto-secundario)', fontSize: '0.8rem' }}>-</span>
                           )}
                         </td>
-                        <td>{t.data_vencimento}</td>
+                        <td>{formatarDataIsoBr(t.data_vencimento)}</td>
                         <td style={{ fontWeight: 600, color: t.tipo === 'receita' ? 'var(--cor-sucesso)' : 'inherit' }}>
                           {t.tipo === 'receita' ? '+' : '-'} R$ {Number(t.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </td>
@@ -1526,12 +2434,13 @@ export default function FinancasPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => excluirTransacao(t.id)}
-                              className="btn btn-secondary"
-                              style={{ padding: '6px 10px', fontSize: '0.8rem', color: 'var(--cor-perigo)' }}
+                              onClick={() => excluirTransacao(t.id, t.descricao)}
+                              disabled={excluindoTransacaoId === t.id}
+                              className="btn btn-danger"
+                              style={{ padding: '6px 10px', fontSize: '0.8rem' }}
                               title="Excluir lançamento"
                             >
-                              🗑️ Excluir
+                              {excluindoTransacaoId === t.id ? 'Excluindo...' : '🗑️ Excluir'}
                             </button>
                           </div>
                         </td>
@@ -1546,13 +2455,13 @@ export default function FinancasPage() {
             {totalPaginas > 1 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--borda)' }}>
                 <span style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)' }}>
-                  Página {paginaAtual} de {totalPaginas}
+                  Página {paginaSegura} de {totalPaginas}
                 </span>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
                     type="button"
-                    onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))}
-                    disabled={paginaAtual === 1}
+                    onClick={() => setPaginaAtual((p) => Math.max(1, Math.min(p, totalPaginas) - 1))}
+                    disabled={paginaSegura === 1}
                     className="btn btn-secondary"
                     style={{ padding: '4px 12px', fontSize: '0.8rem' }}
                   >
@@ -1560,8 +2469,8 @@ export default function FinancasPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))}
-                    disabled={paginaAtual >= totalPaginas}
+                    onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, Math.min(p, totalPaginas) + 1))}
+                    disabled={paginaSegura >= totalPaginas}
                     className="btn btn-secondary"
                     style={{ padding: '4px 12px', fontSize: '0.8rem' }}
                   >
@@ -2459,6 +3368,111 @@ export default function FinancasPage() {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Configuração de Conexão Open Finance (UseSecuro / Pluggy) */}
+      {modalConfigOfAberto && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.6)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: '16px',
+          }}
+        >
+          <div className="card" style={{ width: '100%', maxWidth: '520px', backgroundColor: 'var(--bg-card)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <div>
+                <h2 style={{ fontSize: '1.2rem', fontWeight: 700 }}>
+                  ⚙️ Configurar Conexão Open Finance
+                </h2>
+                <p style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)', marginTop: '2px' }}>
+                  Conecte a instância UseSecuro integrada ao Pluggy para sincronizar contas e faturas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalConfigOfAberto(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '1.25rem',
+                  cursor: 'pointer',
+                  color: 'var(--texto-secundario)',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSalvarConfigOpenFinance} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">URL do Painel UseSecuro (`base_url`)</label>
+                <input
+                  type="url"
+                  className="input"
+                  placeholder="https://bank.raevan.com.br"
+                  value={ofBaseUrl}
+                  onChange={(e) => setOfBaseUrl(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Workspace ID (`workspace_id`)</label>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="Ex: 550e8400-e29b-41d4-a716-446655440000"
+                  value={ofWorkspaceId}
+                  onChange={(e) => setOfWorkspaceId(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Personal Access Token (`pat_token`)</label>
+                <input
+                  type="password"
+                  className="input"
+                  placeholder="Informe o PAT Token gerado no UseSecuro"
+                  value={ofPatToken}
+                  onChange={(e) => setOfPatToken(e.target.value)}
+                  required
+                />
+                <span style={{ fontSize: '0.73rem', color: 'var(--texto-secundario)', marginTop: '4px' }}>
+                  Para adicionar novos bancos no widget Pluggy, acesse também o{' '}
+                  <a
+                    href={urlPainelUseSecuro}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: 'var(--cor-primaria)', fontWeight: 600, textDecoration: 'underline' }}
+                  >
+                    Painel UseSecuro ↗
+                  </a>
+                  .
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setModalConfigOfAberto(false)}
+                  className="btn btn-secondary"
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="btn btn-emerald" disabled={salvandoConfigOf}>
+                  {salvandoConfigOf ? 'Salvando...' : '💾 Salvar Conexão'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
