@@ -5,6 +5,12 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase/client'
 import { useFamilia } from '@/lib/tenant/FamiliaContext'
 
+function ehAvisoInformativoLimite(descricao?: string | null): boolean {
+  return /(atualizar alguns limites|aumento de limite|novo limite dispon[ií]vel)/i.test(
+    descricao || ''
+  )
+}
+
 function obterIntervaloMesAtualBelem() {
   const hojeStr = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Belem',
@@ -54,7 +60,7 @@ export default function DashboardPage() {
         // 1. Transações estritamente do MÊS ATUAL para cálculo do balanço mensal
         const { data: transacoes } = await supabase
           .from('transacoes_financeiras')
-          .select('tipo, valor, status, data_vencimento')
+          .select('descricao, tipo, valor, status, data_vencimento')
           .gte('data_vencimento', inicioMes)
           .lte('data_vencimento', fimMes)
 
@@ -65,6 +71,7 @@ export default function DashboardPage() {
           let countPendentes = 0
 
           transacoes.forEach((t) => {
+            if (ehAvisoInformativoLimite(t.descricao)) return
             const v = Number(t.valor) || 0
             if (t.tipo === 'receita') {
               receitas += v

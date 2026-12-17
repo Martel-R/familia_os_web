@@ -81,6 +81,12 @@ interface DocumentoFinanceiroExtraido {
   transacoes: TransacaoDocumento[]
 }
 
+function ehAvisoInformativoLimite(descricao?: string | null): boolean {
+  return /(atualizar alguns limites|aumento de limite|novo limite dispon[ií]vel)/i.test(
+    descricao || ''
+  )
+}
+
 function obterContextoMesAtual() {
   const hojeIso = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Belem',
@@ -265,10 +271,16 @@ export default function FinancasPage() {
     carregarDados()
   }, [])
 
-  // Resumo consolidado SEMPRE do mês atual
-  const transacoesMesAtual = transacoes.filter((t) =>
-    (t.data_vencimento || '').startsWith(mesAtual.prefixoMes)
+  // Resumo consolidado SEMPRE do mês atual (ignorando avisos informativos de limite bancário)
+  const transacoesMesAtual = transacoes.filter(
+    (t) =>
+      (t.data_vencimento || '').startsWith(mesAtual.prefixoMes) &&
+      !ehAvisoInformativoLimite(t.descricao)
   )
+
+  const contasPendentesMesNomes = transacoesMesAtual
+    .filter((t) => t.tipo !== 'receita' && t.status !== 'pago')
+    .map((t) => t.descricao)
 
   const resumoMesAtual = transacoesMesAtual.reduce(
     (acc, t) => {
@@ -1046,11 +1058,16 @@ export default function FinancasPage() {
             <span style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)', fontWeight: 600 }}>
               🧾 A Pagar em {mesAtual.nomeMes}
             </span>
-            <span className="badge badge-warning">{resumoMesAtual.qtdPendentes} pendentes</span>
+            <span className="badge badge-warning">{resumoMesAtual.qtdPendentes} neste mês</span>
           </div>
           <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#b45309', marginTop: '6px' }}>
             R$ {resumoMesAtual.despesasPendentes.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
+          {contasPendentesMesNomes.length > 0 && (
+            <div style={{ fontSize: '0.72rem', color: 'var(--texto-secundario)', marginTop: '6px' }}>
+              {contasPendentesMesNomes.slice(0, 2).join(' • ')}
+            </div>
+          )}
         </div>
 
         <div className="card" style={{ borderLeft: `4px solid ${saldoMesAtual >= 0 ? 'var(--cor-sucesso)' : 'var(--cor-perigo)'}` }}>
