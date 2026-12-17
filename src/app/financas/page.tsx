@@ -112,7 +112,15 @@ function obterContextoMesAtual() {
 }
 
 export default function FinancasPage() {
-  const mesAtual = obterContextoMesAtual()
+  const [mesAtual, setMesAtual] = useState({
+    hojeIso: '',
+    inicioMes: '',
+    fimMes: '',
+    prefixoMes: '',
+    nomeMes: 'Mês Atual',
+    rotuloLongo: 'Mês Atual',
+    rotuloCurto: 'Mês Atual',
+  })
   const [transacoes, setTransacoes] = useState<Transacao[]>([])
   const [cofrinhos, setCofrinhos] = useState<Cofrinho[]>([])
   const [contas, setContas] = useState<ContaBancaria[]>([])
@@ -124,11 +132,11 @@ export default function FinancasPage() {
   const ITENS_POR_PAGINA = 20
   const [paginaAtual, setPaginaAtual] = useState(1)
 
-  // Formulário manual de transação (padrão: hoje no mês atual)
+  // Formulário manual de transação (padrão: hoje no mês atual hidratado no useEffect)
   const [descricao, setDescricao] = useState('')
   const [valor, setValor] = useState('')
   const [tipo, setTipo] = useState<'receita' | 'despesa_fixa' | 'despesa_variavel' | 'assinatura'>('despesa_variavel')
-  const [dataVencimento, setDataVencimento] = useState(mesAtual.hojeIso)
+  const [dataVencimento, setDataVencimento] = useState('')
   const [contaIdSelecionada, setContaIdSelecionada] = useState('')
 
   // Modal de Nova Conta Bancária
@@ -234,6 +242,8 @@ export default function FinancasPage() {
       }
 
       const ctxMes = obterContextoMesAtual()
+      setMesAtual(ctxMes)
+      setDataVencimento((prev) => prev || ctxMes.hojeIso)
       const { data: transacoesData } = await supabase
         .from('transacoes_financeiras')
         .select('*')

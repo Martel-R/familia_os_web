@@ -28,7 +28,13 @@ function obterIntervaloMesAtualBelem() {
 
 export default function DashboardPage() {
   const { familia, usuarioAtual } = useFamilia()
-  const mesAtualInfo = obterIntervaloMesAtualBelem()
+  const [mesAtualInfo, setMesAtualInfo] = useState({
+    hojeStr: '',
+    inicioMes: '',
+    fimMes: '',
+    nomeMes: 'Mês Atual',
+    rotuloMesAno: 'Mês Atual',
+  })
   const [balancoLivre, setBalancoLivre] = useState(0)
   const [contasPendentes, setContasPendentes] = useState(0)
   const [pendentesCount, setPendentesCount] = useState(0)
@@ -41,7 +47,9 @@ export default function DashboardPage() {
     async function carregarDashboard() {
       try {
         setCarregando(true)
-        const { hojeStr: hojeBelemStr, inicioMes, fimMes } = obterIntervaloMesAtualBelem()
+        const ctxMes = obterIntervaloMesAtualBelem()
+        setMesAtualInfo(ctxMes)
+        const { hojeStr: hojeBelemStr, inicioMes, fimMes } = ctxMes
 
         // 1. Transações estritamente do MÊS ATUAL para cálculo do balanço mensal
         const { data: transacoes } = await supabase
