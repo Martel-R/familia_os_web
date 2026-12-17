@@ -1,26 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { renovarAccessTokenSeNecessario } from '@/lib/google-calendar'
-import { supabase } from '@/lib/supabase/client'
+import { diagnoseAndRefreshGoogleAccounts } from '@/lib/google-calendar'
+import { createSupabaseAdmin } from '@/lib/supabase/admin'
 
-export async function POST(req: NextRequest) {
+export async function POST(_req: NextRequest) {
   try {
-    // 1. Obter integração ativa do Google Calendar
-    const { data: integracoes, error: errInt } = await supabase
-      .from('integracoes_google')
-      .select('*')
-      .eq('ativo', true)
-      .order('atualizado_em', { ascending: false })
-      .limit(1)
+    const supabase = createSupabaseAdmin()
+    const { accounts } = await diagnoseAndRefreshGoogleAccounts({
+      includeInternalTokens: true,
+    })
 
-    if (errInt || !integracoes || integracoes.length === 0) {
-      return NextResponse.json(
-        { error: 'Nenhuma conta Google conectada. Clique em "Conectar Google Agenda".' },
-        { status: 400 }
-      )
+    const contaCalendario = accounts.find((a) => a.valid && a.hasCalendar && a.accessToken)
+    if (!contaCalendario || !contaCalendario.accessToken) {
+      const contaSemPermissao = accounts.find((a) => a.valid && !a.hasCalendar)
+      const msg = contaSemPermissao
+        ? `A conta ${contaSemPermissao.email} está ativa no Gmail, mas falta liberar a Google Agenda. Clique em "Reconectar" em Vínculos.`
+        : 'Nenhuma conta Google com permissão de Agenda conectada. Clique em "Reconectar" ou "+ Vincular outra conta Google / Gmail".'
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
-    const integracao = integracoes[0]
-    const accessToken = await renovarAccessTokenSeNecessario(integracao)
+    const accessToken = contaCalendario.accessToken
 
     // 2. PUXAR (PULL) eventos do Google Calendar para o Familia OS
     // Pegar eventos dos últimos 30 dias até os próximos 90 dias

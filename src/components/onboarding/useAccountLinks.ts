@@ -35,6 +35,8 @@ export interface GoogleAccountState {
   configured: boolean
   connected: boolean
   email?: string
+  hasGmail?: boolean
+  hasCalendar?: boolean
   updatedAt?: string
   needsAttention?: boolean
   accounts: DiagnosedGoogleAccountItem[]
@@ -147,7 +149,8 @@ export function useAccountLinks() {
   const carregarGoogle = useCallback(async () => {
     setGoogle((prev) => ({ ...prev, carregando: true }))
     try {
-      const res = await fetch('/api/google-calendar/status', { cache: 'no-store' })
+      const qs = familiaId ? `?familiaId=${encodeURIComponent(familiaId)}` : ''
+      const res = await fetch(`/api/google-calendar/status${qs}`, { cache: 'no-store' })
       const data = await res.json()
       setGoogle((prev) => ({
         ...prev,
@@ -155,6 +158,8 @@ export function useAccountLinks() {
         configured: Boolean(data.configured),
         connected: Boolean(data.connected),
         email: typeof data.email === 'string' ? data.email : undefined,
+        hasGmail: Boolean(data.hasGmail),
+        hasCalendar: Boolean(data.hasCalendar),
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
         needsAttention: Boolean(data.needsAttention),
         accounts: Array.isArray(data.accounts) ? data.accounts : [],
@@ -162,7 +167,7 @@ export function useAccountLinks() {
     } catch {
       setGoogle((prev) => ({ ...prev, carregando: false }))
     }
-  }, [])
+  }, [familiaId])
 
   const conectarGoogle = useCallback(
     async (returnTo: string = '/vinculos', loginHint?: string) => {

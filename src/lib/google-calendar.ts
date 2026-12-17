@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { createSupabaseAdmin, DEFAULT_FAMILIA_ID } from '@/lib/supabase/admin'
 import { NextRequest } from 'next/server'
 
 export function getGoogleOAuthCredentials() {
@@ -109,8 +109,9 @@ export async function renovarAccessTokenSeNecessario(integracao: any): Promise<s
   }
 
   const novoExpiresAt = new Date(Date.now() + (dados.expires_in || 3600) * 1000).toISOString()
+  const supabaseAdmin = createSupabaseAdmin()
 
-  await supabase
+  await supabaseAdmin
     .from('integracoes_google')
     .update({
       access_token: dados.access_token,
@@ -132,31 +133,70 @@ export interface DiagnosedGoogleAccount {
   updatedAt?: string
   accessToken?: string
   scopes?: string
+  error?: string | null
 }
 
+export interface DiagnoseGoogleOptions {
+  includeInternalTokens?: boolean
+  forceRefresh?: boolean
+  familiaId?: string
+}
+
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+
 export async function diagnoseAndRefreshGoogleAccounts(
-  includeInternalTokens: boolean = false
+  optionsOrIncludeTokens: boolean | DiagnoseGoogleOptions = false
 ): Promise<{
   configured: boolean
   accounts: DiagnosedGoogleAccount[]
 }> {
+  const opts: DiagnoseGoogleOptions =
+    typeof optionsOrIncludeTokens === 'boolean'
+      ? { includeInternalTokens: optionsOrIncludeTokens }
+      : optionsOrIncludeTokens
+
+  const includeInternalTokens = Boolean(opts.includeInternalTokens)
+  const forceRefresh = Boolean(opts.forceRefresh)
+  const familiaId = opts.familiaId?.trim()
+
   const { clientId, clientSecret } = getGoogleOAuthCredentials()
   const isConfigured = Boolean(clientId && clientSecret)
+  const supabaseAdmin = createSupabaseAdmin()
 
-  const { data, error } = await supabase
+  let query = supabaseAdmin
     .from('integracoes_google')
     .select('*')
     .eq('ativo', true)
     .order('atualizado_em', { ascending: false })
 
+  if (familiaId && UUID_REGEX.test(familiaId)) {
+    if (familiaId === DEFAULT_FAMILIA_ID) {
+      query = query.or(`familia_id.eq.${DEFAULT_FAMILIA_ID},familia_id.is.null`)
+    } else {
+      query = query.or(
+        `familia_id.eq.${familiaId},familia_id.eq.${DEFAULT_FAMILIA_ID},familia_id.is.null`
+      )
+    }
+  }
+
+  const { data, error } = await query
+
   if (error || !data || data.length === 0) {
     return { configured: isConfigured, accounts: [] }
   }
 
+  const seenEmails = new Set<string>()
+  const uniqueRows = data.filter((row: any) => {
+    const key = String(row.email || '').trim().toLowerCase()
+    if (!key || seenEmails.has(key)) return false
+    seenEmails.add(key)
+    return true
+  })
+
   const results: DiagnosedGoogleAccount[] = []
 
-  for (const row of data) {
-    const email = String(row.email || '')
+  for (const row of uniqueRows) {
+    const email = String(row.email || '').trim()
     let accessToken = String(row.access_token || '')
     const refreshToken = String(row.refresh_token || '')
     const expiraEm = row.token_expires_at ? new Date(row.token_expires_at) : null
@@ -165,8 +205,23 @@ export async function diagnoseAndRefreshGoogleAccounts(
     let valid = false
     let scopes = ''
     let errorReason = ''
+    let rawError: string | null = null
 
-    if (isConfigured && refreshToken && (faltaPouco || !accessToken)) {
+    const fetchTokenScopes = async (token: string): Promise<{ ok: boolean; scope: string }> => {
+      try {
+        const ti = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`
+        )
+        if (!ti.ok) return { ok: false, scope: '' }
+        const tid = await ti.json()
+        return { ok: true, scope: String(tid.scope || '') }
+      } catch {
+        return { ok: false, scope: '' }
+      }
+    }
+
+    const performRefresh = async (): Promise<boolean> => {
+      if (!isConfigured || !refreshToken) return false
       try {
         const tr = await fetch('https://oauth2.googleapis.com/token', {
           method: 'POST',
@@ -180,11 +235,14 @@ export async function diagnoseAndRefreshGoogleAccounts(
         })
         const td = await tr.json()
         if (tr.ok && td.access_token) {
-          accessToken = td.access_token
+          accessToken = String(td.access_token)
           scopes = String(td.scope || '')
           valid = true
-          const novoExpiresAt = new Date(Date.now() + (td.expires_in || 3600) * 1000).toISOString()
-          await supabase
+          rawError = null
+          const novoExpiresAt = new Date(
+            Date.now() + (Number(td.expires_in) || 3600) * 1000
+          ).toISOString()
+          await supabaseAdmin
             .from('integracoes_google')
             .update({
               access_token: accessToken,
@@ -192,57 +250,43 @@ export async function diagnoseAndRefreshGoogleAccounts(
               atualizado_em: new Date().toISOString(),
             })
             .eq('id', row.id)
-        } else {
-          errorReason = 'Autorização expirada no Google — clique em Reconectar'
+
+          if (!scopes) {
+            const info = await fetchTokenScopes(accessToken)
+            if (info.ok) scopes = info.scope
+          }
+          return true
         }
-      } catch {
+        rawError = String(td.error_description || td.error || 'invalid_grant')
+        errorReason = 'Autorização expirada no Google — clique em Reconectar'
+        return false
+      } catch (err: unknown) {
+        rawError = err instanceof Error ? err.message : 'refresh_failed'
         errorReason = 'Falha ao validar token Google'
+        return false
       }
     }
 
+    if (isConfigured && refreshToken && (forceRefresh || faltaPouco || !accessToken)) {
+      await performRefresh()
+    }
+
     if (!valid && accessToken && !errorReason) {
-      try {
-        const ti = await fetch(
-          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
-        )
-        if (ti.ok) {
-          const tid = await ti.json()
-          scopes = String(tid.scope || '')
-          valid = true
-        } else if (isConfigured && refreshToken) {
-          const tr = await fetch('https://oauth2.googleapis.com/token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-              client_id: clientId,
-              client_secret: clientSecret,
-              refresh_token: refreshToken,
-              grant_type: 'refresh_token',
-            }),
-          })
-          const td = await tr.json()
-          if (tr.ok && td.access_token) {
-            accessToken = td.access_token
-            scopes = String(td.scope || '')
-            valid = true
-            const novoExpiresAt = new Date(Date.now() + (td.expires_in || 3600) * 1000).toISOString()
-            await supabase
-              .from('integracoes_google')
-              .update({
-                access_token: accessToken,
-                token_expires_at: novoExpiresAt,
-                atualizado_em: new Date().toISOString(),
-              })
-              .eq('id', row.id)
-          } else {
-            errorReason = 'Autorização expirada no Google — clique em Reconectar'
-          }
-        } else {
-          errorReason = 'Token expirado — clique em Reconectar'
-        }
-      } catch {
-        errorReason = 'Erro ao verificar escopos da conta Google'
+      const info = await fetchTokenScopes(accessToken)
+      if (info.ok) {
+        scopes = info.scope
+        valid = true
+      } else if (isConfigured && refreshToken) {
+        await performRefresh()
+      } else {
+        rawError = 'token_expired'
+        errorReason = 'Autorização expirada no Google — clique em Reconectar'
       }
+    }
+
+    if (!valid && !errorReason) {
+      rawError = rawError || (!refreshToken ? 'missing_refresh_token' : 'invalid_grant')
+      errorReason = 'Autorização expirada no Google — clique em Reconectar'
     }
 
     const hasGmail = valid && (scopes.includes('gmail') || scopes.includes('mail.google.com'))
@@ -255,9 +299,9 @@ export async function diagnoseAndRefreshGoogleAccounts(
     } else if (!hasGmail && !hasCalendar) {
       reason = 'Faltam permissões de Gmail e Google Agenda — clique em Reconectar'
     } else if (!hasGmail) {
-      reason = 'Agenda ativa, mas falta liberar permissão de E-mail (Gmail)'
+      reason = 'Agenda ativa, falta liberar permissão de E-mail (Gmail)'
     } else if (!hasCalendar) {
-      reason = 'Gmail ativo, mas falta liberar permissão da Google Agenda'
+      reason = 'Gmail ativo, falta liberar permissão da Google Agenda'
     }
 
     const item: DiagnosedGoogleAccount = {
@@ -272,6 +316,7 @@ export async function diagnoseAndRefreshGoogleAccounts(
     if (includeInternalTokens) {
       item.accessToken = valid ? accessToken : ''
       item.scopes = scopes
+      item.error = valid ? null : rawError || errorReason
     }
     results.push(item)
   }

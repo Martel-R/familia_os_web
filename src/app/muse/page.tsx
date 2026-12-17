@@ -96,11 +96,12 @@ const ABAS_VALIDAS: MuseTab[] = [
 ]
 
 const SUGESTOES_RAPIDAS: { rotulo: string; texto: string }[] = [
+  { rotulo: '📧 Verificar meus e-mails de hoje', texto: 'Verificar meus e-mails de hoje' },
+  { rotulo: '📅 Agenda de hoje', texto: 'Agenda de hoje' },
   { rotulo: '💡 Apagar a luz', texto: 'Apagar a luz' },
   { rotulo: '🏠 Como está a casa?', texto: 'Como está a casa?' },
   { rotulo: '💰 Resumo de gastos', texto: 'Resumo de gastos' },
   { rotulo: '🛒 Lista de compras', texto: 'Lista de compras' },
-  { rotulo: '📅 Agenda de hoje', texto: 'Agenda de hoje' },
 ]
 
 function buildChatStorageKey(familiaId: string, escopo: MuseEscopo, usuarioKey: string): string {
@@ -786,7 +787,13 @@ export default function MusePage() {
             if (!liveOpenRef.current) setAvatarState('idle')
             return
           }
-          // Turn-taking contínuo: assim que a Ev termina de falar, reabre automaticamente o microfone
+          // Turn-taking contínuo: assim que a Ev termina de falar, volta ao estado listening e reabre o microfone
+          livePhaseRef.current = 'listening'
+          setLivePhase('listening')
+          setAvatarState('listening')
+          if (liveRestartTimerRef.current) {
+            clearTimeout(liveRestartTimerRef.current)
+          }
           liveRestartTimerRef.current = setTimeout(() => {
             if (
               liveOpenRef.current &&
@@ -795,7 +802,7 @@ export default function MusePage() {
             ) {
               iniciarEscutaLiveRef.current()
             }
-          }, 260)
+          }, 220)
         }
 
         void falarComVozFofinhaEv(respTexto, liveCtxRef.current.vozAtiva, {
@@ -901,8 +908,40 @@ export default function MusePage() {
       }
     }
 
+    const agendarReinicioContinuo = (delayMs: number = 200) => {
+      if (liveRestartTimerRef.current) {
+        clearTimeout(liveRestartTimerRef.current)
+        liveRestartTimerRef.current = null
+      }
+      liveRestartTimerRef.current = setTimeout(() => {
+        const liveAtivo = liveOpenRef.current && !livePausedRef.current
+        if (
+          !liveAtivo ||
+          liveTurnSubmittedRef.current ||
+          livePhaseRef.current !== 'listening'
+        ) {
+          return
+        }
+        if (speechRecRef.current === rec) {
+          try {
+            liveInterimRef.current = ''
+            rec.start()
+            return
+          } catch (err: unknown) {
+            const errName = err instanceof DOMException ? err.name : ''
+            if (errName === 'InvalidStateError') {
+              return
+            }
+          }
+        }
+        iniciarEscutaLiveRef.current()
+      }, delayMs)
+    }
+
     rec.onerror = (ev: SpeechRecognitionErrorEventLike) => {
-      if (!liveOpenRef.current || livePausedRef.current) return
+      const liveAtivo = liveOpenRef.current && !livePausedRef.current
+      if (!liveAtivo) return
+
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         livePausedRef.current = true
         livePhaseRef.current = 'paused'
@@ -919,11 +958,25 @@ export default function MusePage() {
         setLivePhase('paused')
         setAvatarState('idle')
         setLiveErro('Nenhum microfone disponível foi detectado neste dispositivo.')
+        return
+      }
+
+      // Em silêncio ('no-speech') ou oscilação transitória ('aborted', 'network'), mantém a Live sempre ouvindo
+      if (
+        (ev.error === 'no-speech' || ev.error === 'aborted' || ev.error === 'network') &&
+        !liveTurnSubmittedRef.current &&
+        livePhaseRef.current === 'listening'
+      ) {
+        if (ev.error === 'no-speech') {
+          setLiveErro(null)
+        }
+        agendarReinicioContinuo(220)
       }
     }
 
     rec.onend = () => {
-      if (!liveOpenRef.current || livePausedRef.current) return
+      const liveAtivo = liveOpenRef.current && !livePausedRef.current
+      if (!liveAtivo) return
 
       if (!liveTurnSubmittedRef.current && liveInterimRef.current.trim().length > 0) {
         const pendente = liveInterimRef.current.trim()
@@ -934,15 +987,7 @@ export default function MusePage() {
       }
 
       if (!liveTurnSubmittedRef.current && livePhaseRef.current === 'listening') {
-        liveRestartTimerRef.current = setTimeout(() => {
-          if (
-            liveOpenRef.current &&
-            !livePausedRef.current &&
-            livePhaseRef.current === 'listening'
-          ) {
-            iniciarEscutaLiveRef.current()
-          }
-        }, 340)
+        agendarReinicioContinuo(180)
       }
     }
 
@@ -950,11 +995,7 @@ export default function MusePage() {
     try {
       rec.start()
     } catch {
-      liveRestartTimerRef.current = setTimeout(() => {
-        if (liveOpenRef.current && !livePausedRef.current) {
-          iniciarEscutaLiveRef.current()
-        }
-      }, 450)
+      agendarReinicioContinuo(350)
     }
   }, [limparReconhecimentoLive, processarTurnoLive])
 
@@ -1024,6 +1065,32 @@ export default function MusePage() {
     setLiveTranscricao('')
     setAvatarState('idle')
   }, [limparReconhecimentoLive])
+
+  useEffect(() => {
+    if (!liveAberto || typeof document === 'undefined') return
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        liveOpenRef.current &&
+        !livePausedRef.current &&
+        livePhaseRef.current === 'listening' &&
+        !liveTurnSubmittedRef.current
+      ) {
+        if (speechRecRef.current) {
+          try {
+            speechRecRef.current.start()
+            return
+          } catch (err: unknown) {
+            const errName = err instanceof DOMException ? err.name : ''
+            if (errName === 'InvalidStateError') return
+          }
+        }
+        iniciarEscutaLiveRef.current()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+  }, [liveAberto])
 
   useEffect(() => {
     return () => {

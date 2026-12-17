@@ -321,11 +321,15 @@ export default function VinculosPage() {
 
               <span
                 className={`badge ${
-                  google.connected ? 'badge-success' : 'badge-warning'
+                  google.connected && !google.needsAttention
+                    ? 'badge-success'
+                    : 'badge-warning'
                 }`}
               >
                 {google.carregando
                   ? 'Consultando...'
+                  : google.connected && google.needsAttention
+                  ? 'Atenção nas Contas'
                   : google.connected
                   ? 'Conectado'
                   : 'Desconectado'}
@@ -333,8 +337,8 @@ export default function VinculosPage() {
             </div>
 
             <p style={{ fontSize: '0.86rem', color: '#475569', lineHeight: 1.5, margin: 0 }}>
-              Permite sincronizar compromissos da família com o Google Calendar, apoiar lembretes
-              de consultas médicas e integrar notificações da conta Google.
+              Unifica Gmail, Google Agenda, Contatos e Tarefas em todas as contas Google vinculadas
+              da família para leitura e ações pela Ev Live.
             </p>
 
             <div
@@ -353,46 +357,97 @@ export default function VinculosPage() {
                     <div
                       key={acc.email}
                       style={{
-                        padding: '10px 12px',
+                        padding: '11px 13px',
                         borderRadius: '12px',
                         backgroundColor: '#ffffff',
                         border: `1px solid ${acc.needsReconnect ? '#fcd34d' : '#a7f3d0'}`,
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '6px',
+                        gap: '8px',
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                        <strong style={{ color: '#0f172a', fontSize: '0.86rem' }}>{acc.email}</strong>
-                        <div style={{ display: 'flex', gap: '6px', fontSize: '0.75rem', fontWeight: 700 }}>
-                          <span style={{ color: acc.hasGmail ? '#047857' : '#b45309' }}>
-                            {acc.hasGmail ? '📧 Gmail ✅' : '📧 Gmail ⚠️'}
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '8px',
+                        }}
+                      >
+                        <strong style={{ color: '#0f172a', fontSize: '0.87rem', wordBreak: 'break-all' }}>
+                          {acc.email}
+                        </strong>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '2px 8px',
+                              borderRadius: '9999px',
+                              fontSize: '0.73rem',
+                              fontWeight: 700,
+                              backgroundColor: acc.hasGmail ? '#ecfdf5' : '#fffbeb',
+                              color: acc.hasGmail ? '#047857' : '#b45309',
+                              border: `1px solid ${acc.hasGmail ? '#a7f3d0' : '#fde68a'}`,
+                            }}
+                          >
+                            📧 Gmail: {acc.hasGmail ? 'Ativo' : 'Pendente'}
                           </span>
-                          <span style={{ color: acc.hasCalendar ? '#047857' : '#b45309' }}>
-                            {acc.hasCalendar ? '📅 Agenda ✅' : '📅 Agenda ⚠️'}
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '2px 8px',
+                              borderRadius: '9999px',
+                              fontSize: '0.73rem',
+                              fontWeight: 700,
+                              backgroundColor: acc.hasCalendar ? '#ecfdf5' : '#fffbeb',
+                              color: acc.hasCalendar ? '#047857' : '#b45309',
+                              border: `1px solid ${acc.hasCalendar ? '#a7f3d0' : '#fde68a'}`,
+                            }}
+                          >
+                            📅 Agenda: {acc.hasCalendar ? 'Ativa' : 'Pendente'}
                           </span>
                         </div>
                       </div>
-                      <div style={{ fontSize: '0.77rem', color: '#475569' }}>{acc.reason}</div>
-                      {acc.needsReconnect && (
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '8px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: '0.78rem',
+                            color: acc.needsReconnect ? '#92400e' : '#047857',
+                            fontWeight: acc.needsReconnect ? 600 : 500,
+                          }}
+                        >
+                          {acc.needsReconnect ? `⚠️ ${acc.reason}` : `✅ ${acc.reason}`}
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => void conectarGoogle('/vinculos', acc.email)}
                           style={{
-                            alignSelf: 'flex-start',
                             padding: '6px 12px',
-                            borderRadius: '8px',
-                            border: 'none',
-                            backgroundColor: '#2563eb',
-                            color: '#ffffff',
+                            borderRadius: '9px',
+                            border: acc.needsReconnect ? 'none' : '1px solid #cbd5e1',
+                            backgroundColor: acc.needsReconnect ? '#2563eb' : '#f8fafc',
+                            color: acc.needsReconnect ? '#ffffff' : '#334155',
                             fontSize: '0.78rem',
                             fontWeight: 700,
                             cursor: 'pointer',
                           }}
                         >
-                          🔄 Reconectar {acc.email} (Gmail + Agenda)
+                          🔄 Reconectar
                         </button>
-                      )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -468,11 +523,11 @@ export default function VinculosPage() {
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '6px' }}>
             <button
               type="button"
-              onClick={() => conectarGoogle('/vinculos')}
-              className={`btn ${google.connected ? 'btn-secondary' : 'btn-emerald'}`}
+              onClick={() => void conectarGoogle('/vinculos')}
+              className={`btn ${google.accounts.length > 0 ? 'btn-secondary' : 'btn-emerald'}`}
               style={{ flex: 1, borderRadius: '13px' }}
             >
-              {google.connected ? '🔄 Trocar Conta Google' : '🔗 Conectar Conta Google'}
+              + Vincular outra conta Google / Gmail
             </button>
             {google.connected && (
               <button

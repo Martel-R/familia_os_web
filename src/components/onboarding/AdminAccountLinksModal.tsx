@@ -96,9 +96,9 @@ export function AdminAccountLinksModal() {
     router.push('/vinculos')
   }
 
-  const handleConectarGoogleAgora = async () => {
+  const handleConectarGoogleAgora = async (loginHint?: string) => {
     gravarFlagOnboarding()
-    await conectarGoogle('/vinculos')
+    await conectarGoogle('/vinculos', loginHint)
   }
 
   if (!aberto) return null
@@ -280,31 +280,136 @@ export function AdminAccountLinksModal() {
                     </strong>
                     <span
                       className={`badge ${
-                        google.connected ? 'badge-success' : 'badge-warning'
+                        google.connected && !google.needsAttention
+                          ? 'badge-success'
+                          : 'badge-warning'
                       }`}
                     >
                       {google.carregando
                         ? 'Verificando...'
+                        : google.connected && google.needsAttention
+                        ? `${google.accounts.length} conta(s) • Atenção`
                         : google.connected
-                        ? `Conectado • ${google.email || 'Conta Google'}`
+                        ? `Conectado • ${google.accounts.length || 1} conta(s)`
                         : 'Não vinculado'}
                     </span>
                   </div>
                   <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>
-                    Sincronização bidirecional de compromissos, lembretes e backups familiares.
+                    Unifique Gmail, Google Agenda, Contatos e Tarefas em quantas contas Google quiser.
                   </div>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={handleConectarGoogleAgora}
-                className={`btn ${google.connected ? 'btn-secondary' : 'btn-emerald'}`}
+                onClick={() => void handleConectarGoogleAgora()}
+                className={`btn ${google.accounts.length > 0 ? 'btn-secondary' : 'btn-emerald'}`}
                 style={{ padding: '8px 15px', fontSize: '0.82rem', borderRadius: '12px' }}
               >
-                {google.connected ? '🔄 Reconectar Google' : '🔗 Conectar Conta Google'}
+                + Vincular outra conta Google / Gmail
               </button>
             </div>
+
+            {google.accounts.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '2px' }}>
+                {google.accounts.map((acc) => (
+                  <div
+                    key={acc.email}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '12px',
+                      backgroundColor: '#ffffff',
+                      border: `1px solid ${acc.needsReconnect ? '#fcd34d' : '#a7f3d0'}`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                      }}
+                    >
+                      <strong style={{ fontSize: '0.85rem', color: '#0f172a', wordBreak: 'break-all' }}>
+                        {acc.email}
+                      </strong>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            padding: '2px 8px',
+                            borderRadius: '9999px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            backgroundColor: acc.hasGmail ? '#ecfdf5' : '#fffbeb',
+                            color: acc.hasGmail ? '#047857' : '#b45309',
+                            border: `1px solid ${acc.hasGmail ? '#a7f3d0' : '#fde68a'}`,
+                          }}
+                        >
+                          📧 Gmail: {acc.hasGmail ? 'Ativo' : 'Pendente'}
+                        </span>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            padding: '2px 8px',
+                            borderRadius: '9999px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            backgroundColor: acc.hasCalendar ? '#ecfdf5' : '#fffbeb',
+                            color: acc.hasCalendar ? '#047857' : '#b45309',
+                            border: `1px solid ${acc.hasCalendar ? '#a7f3d0' : '#fde68a'}`,
+                          }}
+                        >
+                          📅 Agenda: {acc.hasCalendar ? 'Ativa' : 'Pendente'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '0.77rem',
+                          color: acc.needsReconnect ? '#92400e' : '#047857',
+                          fontWeight: acc.needsReconnect ? 600 : 500,
+                        }}
+                      >
+                        {acc.needsReconnect ? `⚠️ ${acc.reason}` : `✅ ${acc.reason}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleConectarGoogleAgora(acc.email)}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: '8px',
+                          border: acc.needsReconnect ? 'none' : '1px solid #cbd5e1',
+                          backgroundColor: acc.needsReconnect ? '#2563eb' : '#f8fafc',
+                          color: acc.needsReconnect ? '#ffffff' : '#334155',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🔄 Reconectar
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {google.instrucaoOAuth && (
               <div

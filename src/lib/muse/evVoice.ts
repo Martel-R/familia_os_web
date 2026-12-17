@@ -39,6 +39,7 @@ export const VOZES_FOFINHAS_EV: PerfilVozEvWeb[] = [
 
 let audioAtual: HTMLAudioElement | null = null
 let urlBlobAtual: string | null = null
+let watchdogFalaTimer: ReturnType<typeof setTimeout> | null = null
 
 export function normalizarVozEvId(voz?: string | null): string {
   if (!voz) return VOZ_EV_PADRAO
@@ -48,8 +49,15 @@ export function normalizarVozEvId(voz?: string | null): string {
 }
 
 export function pararVozFofinhaEv(): void {
+  if (watchdogFalaTimer) {
+    clearTimeout(watchdogFalaTimer)
+    watchdogFalaTimer = null
+  }
   if (audioAtual) {
     try {
+      audioAtual.onplay = null
+      audioAtual.onended = null
+      audioAtual.onerror = null
       audioAtual.pause()
       audioAtual.currentTime = 0
     } catch {}
@@ -75,49 +83,79 @@ export async function falarComVozFofinhaEv(
     onError?: () => void
   }
 ): Promise<void> {
-  if (typeof window === 'undefined' || !texto.trim()) return
+  if (typeof window === 'undefined' || !texto.trim()) {
+    callbacks?.onEnd?.()
+    return
+  }
   pararVozFofinhaEv()
   const idResolvido = normalizarVozEvId(vozId)
 
-  try {
-    const resp = await fetch(`${AI_BASE_URL}/api/muse/tts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texto, voz_id: idResolvido }),
-    })
-    if (resp.ok) {
-      const blob = await resp.blob()
-      if (blob.size > 200) {
-        urlBlobAtual = URL.createObjectURL(blob)
-        const player = new Audio(urlBlobAtual)
-        audioAtual = player
-        player.onplay = () => callbacks?.onStart?.()
-        player.onended = () => {
-          pararVozFofinhaEv()
-          callbacks?.onEnd?.()
-        }
-        player.onerror = () => {
-          pararVozFofinhaEv()
-          callbacks?.onError?.()
-        }
-        await player.play()
-        return
-      }
+  let settled = false
+  const finishOnce = (kind: 'end' | 'error') => {
+    if (settled) return
+    settled = true
+    if (watchdogFalaTimer) {
+      clearTimeout(watchdogFalaTimer)
+      watchdogFalaTimer = null
     }
-  } catch {
-    // Fallback offline para speechSynthesis com pitch mais fofinho
+    if (kind === 'error') {
+      callbacks?.onError?.()
+    } else {
+      callbacks?.onEnd?.()
+    }
+  }
+
+  const ttsEndpoints = ['/api/muse/tts', `${AI_BASE_URL}/api/muse/tts`]
+
+  for (const endpoint of ttsEndpoints) {
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto, voz_id: idResolvido }),
+      })
+      if (resp.ok) {
+        const blob = await resp.blob()
+        if (blob.size > 200) {
+          urlBlobAtual = URL.createObjectURL(blob)
+          const player = new Audio(urlBlobAtual)
+          audioAtual = player
+          player.onplay = () => callbacks?.onStart?.()
+          player.onended = () => {
+            pararVozFofinhaEv()
+            finishOnce('end')
+          }
+          player.onerror = () => {
+            pararVozFofinhaEv()
+            finishOnce('error')
+          }
+          await player.play()
+          return
+        }
+      }
+    } catch {
+      pararVozFofinhaEv()
+    }
   }
 
   if ('speechSynthesis' in window) {
-    const utter = new SpeechSynthesisUtterance(texto)
-    utter.lang = 'pt-BR'
-    utter.pitch = idResolvido === 'mascote_kawaii' ? 1.35 : 1.24
-    utter.rate = 1.05
-    utter.onstart = () => callbacks?.onStart?.()
-    utter.onend = () => callbacks?.onEnd?.()
-    utter.onerror = () => callbacks?.onError?.()
-    window.speechSynthesis.speak(utter)
+    try {
+      const utter = new SpeechSynthesisUtterance(texto)
+      utter.lang = 'pt-BR'
+      utter.pitch = idResolvido === 'mascote_kawaii' ? 1.35 : 1.24
+      utter.rate = 1.05
+      const maxSpeechMs = Math.max(4500, Math.min(35000, texto.length * 110))
+      watchdogFalaTimer = setTimeout(() => {
+        finishOnce('end')
+      }, maxSpeechMs)
+      utter.onstart = () => callbacks?.onStart?.()
+      utter.onend = () => finishOnce('end')
+      utter.onerror = () => finishOnce('error')
+      window.speechSynthesis.speak(utter)
+    } catch {
+      finishOnce('error')
+    }
   } else {
-    callbacks?.onEnd?.()
+    finishOnce('end')
   }
 }

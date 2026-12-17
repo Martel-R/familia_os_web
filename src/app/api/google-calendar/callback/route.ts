@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getGoogleOAuthCredentials, getPublicOrigin } from '@/lib/google-calendar'
-import { supabase } from '@/lib/supabase/client'
+import { createSupabaseAdmin, DEFAULT_FAMILIA_ID } from '@/lib/supabase/admin'
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code')
@@ -49,28 +49,54 @@ export async function GET(req: NextRequest) {
 
     // 3. Salvar no Supabase preservando refresh_token anterior caso o Google não envie novo
     const expiresAt = new Date(Date.now() + (tokenData.expires_in || 3600) * 1000).toISOString()
+    const nowIso = new Date().toISOString()
+    const supabaseAdmin = createSupabaseAdmin()
 
-    const { data: existente } = await supabase
+    const { data: existente } = await supabaseAdmin
       .from('integracoes_google')
-      .select('refresh_token')
+      .select('id, refresh_token, familia_id')
       .eq('email', emailGoogle)
+      .order('atualizado_em', { ascending: false })
+      .limit(1)
       .maybeSingle()
 
     const refreshTokenFinal = tokenData.refresh_token || existente?.refresh_token || null
 
-    const { error: dbError } = await supabase
-      .from('integracoes_google')
-      .upsert(
-        {
-          email: emailGoogle,
+    let dbError = null
+
+    if (existente?.id) {
+      const { error } = await supabaseAdmin
+        .from('integracoes_google')
+        .update({
           access_token: tokenData.access_token,
           refresh_token: refreshTokenFinal,
           token_expires_at: expiresAt,
           ativo: true,
-          atualizado_em: new Date().toISOString(),
-        },
-        { onConflict: 'email' }
-      )
+          atualizado_em: nowIso,
+        })
+        .eq('id', existente.id)
+      dbError = error
+    } else {
+      const payload = {
+        email: emailGoogle,
+        familia_id: DEFAULT_FAMILIA_ID,
+        access_token: tokenData.access_token,
+        refresh_token: refreshTokenFinal,
+        token_expires_at: expiresAt,
+        ativo: true,
+        atualizado_em: nowIso,
+      }
+      const { error: upsertErr } = await supabaseAdmin
+        .from('integracoes_google')
+        .upsert(payload, { onConflict: 'email' })
+
+      if (upsertErr) {
+        const { error: insertErr } = await supabaseAdmin
+          .from('integracoes_google')
+          .insert(payload)
+        dbError = insertErr
+      }
+    }
 
     if (dbError) {
       console.error('Erro ao salvar tokens no banco:', dbError)
