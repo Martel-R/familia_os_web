@@ -1,5 +1,6 @@
 'use client'
 
+import type { CSSProperties } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import styles from './layout.module.css'
@@ -8,10 +9,13 @@ interface ItemNavegacao {
   rotulo: string
   caminho: string
   icone: string
+  destaque?: boolean
+  selo?: string
 }
 
 const ITENS_MENU: ItemNavegacao[] = [
   { rotulo: 'Painel Geral', caminho: '/', icone: '📊' },
+  { rotulo: 'Muse Soberano', caminho: '/muse', icone: '✨', destaque: true, selo: 'E2EE' },
   { rotulo: 'Finanças', caminho: '/financas', icone: '💰' },
   { rotulo: 'Rotinas & Gamificação', caminho: '/rotinas', icone: '⭐' },
   { rotulo: 'Membros da Família', caminho: '/usuarios', icone: '👥' },
@@ -41,14 +45,41 @@ export function Sidebar() {
       <nav className={styles.nav}>
         {ITENS_MENU.map((item) => {
           const ativo = pathname === item.caminho
+          const estiloDestaque: CSSProperties | undefined = item.destaque
+            ? {
+                border: ativo
+                  ? '1px solid var(--cor-primaria)'
+                  : '1px solid rgba(99, 102, 241, 0.35)',
+                background: ativo
+                  ? 'linear-gradient(135deg, var(--cor-primaria), #6366f1)'
+                  : 'linear-gradient(135deg, var(--cor-primaria-suave), transparent)',
+                color: ativo ? '#ffffff' : 'var(--cor-primaria)',
+                fontWeight: 700,
+              }
+            : undefined
           return (
             <Link
               key={item.caminho}
               href={item.caminho}
               className={`${styles.navItem} ${ativo ? styles.navItemActive : ''}`}
+              style={estiloDestaque}
             >
               <span>{item.icone}</span>
-              <span>{item.rotulo}</span>
+              <span style={{ flex: 1 }}>{item.rotulo}</span>
+              {item.selo && (
+                <span
+                  style={{
+                    fontSize: '0.62rem',
+                    fontWeight: 700,
+                    padding: '1px 6px',
+                    borderRadius: 'var(--raio-full)',
+                    backgroundColor: ativo ? 'rgba(255,255,255,0.22)' : 'var(--cor-primaria)',
+                    color: '#ffffff',
+                  }}
+                >
+                  {item.selo}
+                </span>
+              )}
             </Link>
           )
         })}

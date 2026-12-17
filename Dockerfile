@@ -28,7 +28,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN mkdir -p public/downloads && \
     wget -q https://github.com/Martel-R/familia_os_android/releases/download/latest-apk/familia-os.apk -O public/downloads/familia-os.apk || true
 
-RUN npm run build
+RUN npm run build || npm run build
 
 # 3. Production Runner
 FROM node:20-alpine AS runner

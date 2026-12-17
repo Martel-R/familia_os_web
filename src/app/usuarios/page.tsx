@@ -9,6 +9,7 @@ interface Usuario {
   familia_id?: string
   nome: string
   email?: string
+  telefone?: string
   perfil: 'pai_admin' | 'filho_membro' | 'cuidador'
   saldo_moedas: number
   avatar_url?: string
@@ -41,6 +42,7 @@ export default function UsuariosPage() {
   const [modalEdicaoAberto, setModalEdicaoAberto] = useState(false)
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null)
   const [editNome, setEditNome] = useState('')
+  const [editTelefone, setEditTelefone] = useState('')
   const [editPerfil, setEditPerfil] = useState<'pai_admin' | 'filho_membro' | 'cuidador'>('filho_membro')
   const [editAvatar, setEditAvatar] = useState('👦')
   const [editCorTema, setEditCorTema] = useState('#4f46e5')
@@ -135,6 +137,7 @@ export default function UsuariosPage() {
   const abrirEdicao = (u: Usuario) => {
     setUsuarioEditando(u)
     setEditNome(u.nome)
+    setEditTelefone(u.telefone || '')
     setEditPerfil(u.perfil)
     setEditAvatar(u.avatar_url || '👤')
     setEditCorTema(u.cor_tema || '#4f46e5')
@@ -151,6 +154,7 @@ export default function UsuariosPage() {
         .from('usuarios')
         .update({
           nome: editNome.trim(),
+          telefone: editTelefone.trim() || null,
           perfil: editPerfil,
           avatar_url: editAvatar,
           cor_tema: editCorTema,
@@ -365,10 +369,16 @@ export default function UsuariosPage() {
                     </span>
                   </div>
 
-                  {/* E-mail Vinculado ao Supabase Auth */}
-                  <div style={{ marginBottom: '12px', fontSize: '0.825rem', color: 'var(--texto-secundario)', wordBreak: 'break-all' }}>
-                    <span style={{ marginRight: '6px' }}>✉️</span>
-                    <strong>{u.email || 'Sem e-mail'}</strong>
+                  {/* E-mail Vinculado ao Supabase Auth & WhatsApp do Muse */}
+                  <div style={{ marginBottom: '12px', fontSize: '0.825rem', color: 'var(--texto-secundario)', wordBreak: 'break-all', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div>
+                      <span style={{ marginRight: '6px' }}>✉️</span>
+                      <strong>{u.email || 'Sem e-mail'}</strong>
+                    </div>
+                    <div>
+                      <span style={{ marginRight: '6px' }}>📱</span>
+                      <span>{u.telefone ? `WhatsApp Muse: ${u.telefone}` : 'WhatsApp Muse não vinculado'}</span>
+                    </div>
                   </div>
 
                   {/* Saldo de Moedas do Membro */}
@@ -619,6 +629,17 @@ export default function UsuariosPage() {
                   value={editNome}
                   onChange={(e) => setEditNome(e.target.value)}
                   required
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">WhatsApp Vinculado ao Muse (com DDD)</label>
+                <input
+                  type="tel"
+                  className="input"
+                  placeholder="Ex: 5511999998888"
+                  value={editTelefone}
+                  onChange={(e) => setEditTelefone(e.target.value)}
                 />
               </div>
 

@@ -1,0 +1,594 @@
+/* ==========================================================================
+   Muse Soberano — Animações Vivas do Mascote SVG & Estilos da Central Muse
+   ========================================================================== */
+
+.avatarWrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.avatarSvg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.14));
+}
+
+/* Estados de movimento corporal */
+.bodyIdle {
+  transform-origin: 100px 110px;
+  animation: museFloat 3.4s ease-in-out infinite;
+}
+
+.bodyListening {
+  transform-origin: 100px 120px;
+  animation: museTiltListen 2.2s ease-in-out infinite;
+}
+
+.bodyThinking {
+  transform-origin: 100px 115px;
+  animation: museFloatThink 2.6s ease-in-out infinite;
+}
+
+.bodySpeaking {
+  transform-origin: 100px 115px;
+  animation: museSpeakBounce 0.55s ease-in-out infinite alternate;
+}
+
+.bodyCelebrating {
+  transform-origin: 100px 135px;
+  animation: museCelebrateJump 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate;
+}
+
+/* Piscar natural dos olhinhos a cada ~3.5s */
+.eyesBlink {
+  transform-origin: 100px 96px;
+  animation: museNaturalBlink 3.6s ease-in-out infinite;
+}
+
+.eyesListening {
+  transform-origin: 100px 96px;
+  animation: museAlertEyes 1.6s ease-in-out infinite alternate;
+}
+
+.eyesThinking {
+  transform: translate(4px, -5px);
+  transition: transform 0.25s ease;
+}
+
+/* Boca falando */
+.mouthSpeaking {
+  transform-origin: 100px 115px;
+  animation: museMouthTalk 0.26s ease-in-out infinite alternate;
+}
+
+/* Ondas sonoras no estado listening */
+.listeningRing1 {
+  transform-origin: 100px 100px;
+  animation: museSoundWave 1.6s ease-out infinite;
+}
+
+.listeningRing2 {
+  transform-origin: 100px 100px;
+  animation: museSoundWave 1.6s ease-out 0.55s infinite;
+}
+
+.listeningRing3 {
+  transform-origin: 100px 100px;
+  animation: museSoundWave 1.6s ease-out 1.1s infinite;
+}
+
+/* Halo pulsante no estado speaking */
+.speakingHalo {
+  transform-origin: 100px 105px;
+  animation: museHaloPulse 0.9s ease-in-out infinite alternate;
+}
+
+/* Pensamento flutuando */
+.thoughtBubble1 {
+  animation: museBubbleRise 1.8s ease-in-out infinite;
+}
+
+.thoughtBubble2 {
+  animation: museBubbleRise 1.8s ease-in-out 0.35s infinite;
+}
+
+.thoughtBubble3 {
+  animation: museBubbleRise 1.8s ease-in-out 0.7s infinite;
+}
+
+/* Estrelinhas de comemoração */
+.sparkle1 {
+  transform-origin: center;
+  animation: museSparklePop 1.1s ease-in-out infinite alternate;
+}
+
+.sparkle2 {
+  transform-origin: center;
+  animation: museSparklePop 1.1s ease-in-out 0.35s infinite alternate;
+}
+
+.sparkle3 {
+  transform-origin: center;
+  animation: museSparklePop 1.1s ease-in-out 0.7s infinite alternate;
+}
+
+/* Anel orbital do Orbe Mágico */
+.orbitRing {
+  transform-origin: 100px 106px;
+  animation: museOrbitSway 4s ease-in-out infinite alternate;
+}
+
+/* Antena luminosa */
+.antennaGlow {
+  animation: museAntennaPulse 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes museFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes museTiltListen {
+  0%, 100% {
+    transform: rotate(-6deg) translateY(-2px);
+  }
+  50% {
+    transform: rotate(-3deg) translateY(-5px);
+  }
+}
+
+@keyframes museFloatThink {
+  0%, 100% {
+    transform: translateY(-2px) rotate(2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(-2deg);
+  }
+}
+
+@keyframes museSpeakBounce {
+  0% {
+    transform: translateY(0px) scale(1);
+  }
+  100% {
+    transform: translateY(-4px) scale(1.025);
+  }
+}
+
+@keyframes museCelebrateJump {
+  0% {
+    transform: translateY(2px) scale(0.98, 1.02) rotate(-3deg);
+  }
+  100% {
+    transform: translateY(-11px) scale(1.04, 0.97) rotate(3deg);
+  }
+}
+
+@keyframes museNaturalBlink {
+  0%, 44%, 50%, 94%, 100% {
+    transform: scaleY(1);
+  }
+  47%, 97% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes museAlertEyes {
+  0% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1.09);
+  }
+}
+
+@keyframes museMouthTalk {
+  0% {
+    transform: scaleY(0.45) scaleX(0.92);
+  }
+  100% {
+    transform: scaleY(1.25) scaleX(1.06);
+  }
+}
+
+@keyframes museSoundWave {
+  0% {
+    transform: scale(0.78);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+@keyframes museHaloPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0.55;
+  }
+}
+
+@keyframes museBubbleRise {
+  0%, 100% {
+    transform: translateY(0px) scale(0.95);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateY(-6px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes museSparklePop {
+  0% {
+    transform: scale(0.7) rotate(0deg);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.2) rotate(22deg);
+    opacity: 1;
+  }
+}
+
+@keyframes museOrbitSway {
+  0% {
+    transform: rotate(-10deg) scaleX(1);
+  }
+  100% {
+    transform: rotate(10deg) scaleX(1.04);
+  }
+}
+
+@keyframes museAntennaPulse {
+  0% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   Customizador Interativo do Avatar
+   ========================================================================== */
+
+.customizerGrid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .customizerGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.previewStage {
+  background: radial-gradient(
+    circle at 50% 38%,
+    var(--cor-primaria-suave) 0%,
+    var(--bg-card) 74%
+  );
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-lg);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  position: sticky;
+  top: 20px;
+}
+
+.reactionBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.reactionChip {
+  padding: 6px 10px;
+  border-radius: var(--raio-full);
+  border: 1px solid var(--borda);
+  background-color: var(--bg-card);
+  color: var(--texto-secundario);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transicao-rapida);
+}
+
+.reactionChip:hover {
+  border-color: var(--cor-primaria);
+  color: var(--texto-principal);
+}
+
+.reactionChipActive {
+  background-color: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+  color: #ffffff;
+}
+
+.speciesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  gap: 10px;
+}
+
+.optionCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: var(--raio-md);
+  border: 1.5px solid var(--borda);
+  background-color: var(--bg-card);
+  color: var(--texto-principal);
+  cursor: pointer;
+  transition: all var(--transicao-rapida);
+  text-align: center;
+}
+
+.optionCard:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--cor-primaria);
+}
+
+.optionCardActive {
+  background-color: var(--cor-primaria-suave);
+  border-color: var(--cor-primaria);
+  box-shadow: 0 0 0 1px var(--cor-primaria);
+}
+
+.pillGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: var(--raio-full);
+  border: 1px solid var(--borda);
+  background-color: var(--bg-card);
+  color: var(--texto-principal);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transicao-rapida);
+}
+
+.pillBtn:hover {
+  background-color: var(--bg-hover);
+}
+
+.pillBtnActive {
+  background-color: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+  color: #ffffff;
+}
+
+.colorSwatchRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.colorSwatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform var(--transicao-rapida);
+}
+
+.colorSwatch:hover {
+  transform: scale(1.12);
+}
+
+.colorSwatchActive {
+  border-color: var(--texto-principal);
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--cor-primaria);
+}
+
+/* ==========================================================================
+   Central Muse Soberano (/muse)
+   ========================================================================== */
+
+.scopeToggleContainer {
+  display: inline-flex;
+  background-color: var(--bg-hover);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-full);
+  padding: 4px;
+  gap: 4px;
+}
+
+.scopeToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: var(--raio-full);
+  border: none;
+  background: transparent;
+  color: var(--texto-secundario);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transicao-rapida);
+}
+
+.scopeToggleBtnActivePessoal {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #ffffff;
+  box-shadow: var(--sombra-sm);
+}
+
+.scopeToggleBtnActiveFamilia {
+  background: linear-gradient(135deg, #10b981, #0ea5e9);
+  color: #ffffff;
+  box-shadow: var(--sombra-sm);
+}
+
+.tabsBar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--borda);
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: var(--raio-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--texto-secundario);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all var(--transicao-rapida);
+}
+
+.tabBtn:hover {
+  background-color: var(--bg-hover);
+  color: var(--texto-principal);
+}
+
+.tabBtnActive {
+  background-color: var(--cor-primaria-suave);
+  border-color: var(--cor-primaria);
+  color: var(--cor-primaria);
+}
+
+.chatLayout {
+  display: grid;
+  grid-template-columns: 290px 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 920px) {
+  .chatLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mascotStageCard {
+  background: radial-gradient(
+    circle at 50% 35%,
+    var(--cor-primaria-suave) 0%,
+    var(--bg-card) 75%
+  );
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-lg);
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  gap: 14px;
+}
+
+.messagesBox {
+  height: 460px;
+  overflow-y: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background-color: var(--bg-app);
+  border-radius: var(--raio-md);
+  border: 1px solid var(--borda);
+}
+
+.msgBubble {
+  max-width: 84%;
+  padding: 12px 16px;
+  border-radius: var(--raio-lg);
+  font-size: 0.89rem;
+  line-height: 1.52;
+  word-break: break-word;
+}
+
+.msgUser {
+  align-self: flex-end;
+  background: linear-gradient(135deg, var(--cor-primaria), #6366f1);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.msgAssistant {
+  align-self: flex-start;
+  background-color: var(--bg-card);
+  color: var(--texto-principal);
+  border: 1px solid var(--borda);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--sombra-sm);
+}
+
+.securityChipsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--borda);
+}
+
+.securityChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--raio-full);
+  background-color: var(--bg-hover);
+  color: var(--texto-secundario);
+}
+
+.voicePulseBtn {
+  animation: voiceBtnPulse 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes voiceBtnPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+  }
+}

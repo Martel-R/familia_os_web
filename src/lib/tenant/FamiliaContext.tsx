@@ -19,11 +19,15 @@ export interface UsuarioTenant {
   familia_id?: string
   nome: string
   email?: string
+  telefone?: string
   perfil: 'pai_admin' | 'filho_membro' | 'cuidador'
   saldo_moedas: number
   avatar_url?: string
   cor_tema?: string
   auth_user_id?: string
+  nome_muse_pessoal?: string
+  voz_muse_pessoal?: string
+  avatar_muse_pessoal?: Record<string, unknown>
 }
 
 interface FamiliaContextType {
