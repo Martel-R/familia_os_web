@@ -81,7 +81,38 @@ interface DocumentoFinanceiroExtraido {
   transacoes: TransacaoDocumento[]
 }
 
+function obterContextoMesAtual() {
+  const hojeIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Belem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+  const [anoStr, mesStr] = hojeIso.split('-')
+  const ano = Number(anoStr)
+  const mes = Number(mesStr)
+  const ultimoDia = new Date(ano, mes, 0).getDate()
+  const inicioMes = `${anoStr}-${mesStr}-01`
+  const fimMes = `${anoStr}-${mesStr}-${String(ultimoDia).padStart(2, '0')}`
+  const prefixoMes = `${anoStr}-${mesStr}`
+  const nomes = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ]
+  const nomeMes = nomes[mes - 1] || mesStr
+  return {
+    hojeIso,
+    inicioMes,
+    fimMes,
+    prefixoMes,
+    nomeMes,
+    rotuloLongo: `${nomeMes} de ${anoStr}`,
+    rotuloCurto: `${nomeMes.slice(0, 3)}/${anoStr.slice(2)}`,
+  }
+}
+
 export default function FinancasPage() {
+  const mesAtual = obterContextoMesAtual()
   const [transacoes, setTransacoes] = useState<Transacao[]>([])
   const [cofrinhos, setCofrinhos] = useState<Cofrinho[]>([])
   const [contas, setContas] = useState<ContaBancaria[]>([])
@@ -93,11 +124,11 @@ export default function FinancasPage() {
   const ITENS_POR_PAGINA = 20
   const [paginaAtual, setPaginaAtual] = useState(1)
 
-  // Formulário manual de transação
+  // Formulário manual de transação (padrão: hoje no mês atual)
   const [descricao, setDescricao] = useState('')
   const [valor, setValor] = useState('')
   const [tipo, setTipo] = useState<'receita' | 'despesa_fixa' | 'despesa_variavel' | 'assinatura'>('despesa_variavel')
-  const [dataVencimento, setDataVencimento] = useState('')
+  const [dataVencimento, setDataVencimento] = useState(mesAtual.hojeIso)
   const [contaIdSelecionada, setContaIdSelecionada] = useState('')
 
   // Modal de Nova Conta Bancária
@@ -202,10 +233,13 @@ export default function FinancasPage() {
         setRecorrentes(recData)
       }
 
+      const ctxMes = obterContextoMesAtual()
       const { data: transacoesData } = await supabase
         .from('transacoes_financeiras')
         .select('*')
-        .order('data_vencimento', { ascending: false })
+        .gte('data_vencimento', ctxMes.inicioMes)
+        .lte('data_vencimento', ctxMes.fimMes)
+        .order('data_vencimento', { ascending: true })
 
       if (transacoesData) {
         setTransacoes(transacoesData)
@@ -221,55 +255,35 @@ export default function FinancasPage() {
     carregarDados()
   }, [])
 
-  // Agrupamento mensal para o gráfico de Entradas vs Saídas
-  const dadosGrafico = (() => {
-    const mapa: { [mes: string]: { receitas: number; despesas: number } } = {}
-
-    transacoes.forEach((t) => {
-      const chaveAnoMes = t.data_vencimento ? t.data_vencimento.substring(0, 7) : '2026-10'
-      if (!mapa[chaveAnoMes]) {
-        mapa[chaveAnoMes] = { receitas: 0, despesas: 0 }
-      }
-      const v = Number(t.valor) || 0
-      if (t.tipo === 'receita') {
-        mapa[chaveAnoMes].receitas += v
-      } else {
-        mapa[chaveAnoMes].despesas += v
-      }
-    })
-
-    const chavesOrdenadas = Object.keys(mapa).sort()
-
-    if (chavesOrdenadas.length === 0) {
-      return [{ chave: '2026-10', rotulo: 'Out/26', receitas: 0, despesas: 0 }]
-    }
-
-    const nomesMeses: { [m: string]: string } = {
-      '01': 'Jan', '02': 'Fev', '03': 'Mar', '04': 'Abr', '05': 'Mai', '06': 'Jun',
-      '07': 'Jul', '08': 'Ago', '09': 'Set', '10': 'Out', '11': 'Nov', '12': 'Dez',
-    }
-
-    return chavesOrdenadas.slice(-6).map((chave) => {
-      const [ano, mes] = chave.split('-')
-      const rotulo = `${nomesMeses[mes] || mes}/${ano ? ano.substring(2) : ''}`
-      return {
-        chave,
-        rotulo,
-        receitas: mapa[chave].receitas,
-        despesas: mapa[chave].despesas,
-      }
-    })
-  })()
-
-  const maxValorGrafico = Math.max(
-    ...dadosGrafico.map((d) => Math.max(d.receitas, d.despesas)),
-    1000
+  // Resumo consolidado SEMPRE do mês atual
+  const transacoesMesAtual = transacoes.filter((t) =>
+    (t.data_vencimento || '').startsWith(mesAtual.prefixoMes)
   )
 
-  // Cálculo da Paginação
-  const totalPaginas = Math.ceil(transacoes.length / ITENS_POR_PAGINA) || 1
+  const resumoMesAtual = transacoesMesAtual.reduce(
+    (acc, t) => {
+      const v = Number(t.valor) || 0
+      if (t.tipo === 'receita') {
+        acc.receitas += v
+      } else {
+        acc.despesasTotal += v
+        if (t.status === 'pago') {
+          acc.despesasPagas += v
+        } else {
+          acc.despesasPendentes += v
+          acc.qtdPendentes += 1
+        }
+      }
+      return acc
+    },
+    { receitas: 0, despesasTotal: 0, despesasPagas: 0, despesasPendentes: 0, qtdPendentes: 0 }
+  )
+  const saldoMesAtual = resumoMesAtual.receitas - resumoMesAtual.despesasTotal
+
+  // Cálculo da Paginação (sempre sobre os lançamentos do mês atual)
+  const totalPaginas = Math.ceil(transacoesMesAtual.length / ITENS_POR_PAGINA) || 1
   const indiceInicio = (paginaAtual - 1) * ITENS_POR_PAGINA
-  const transacoesPaginadas = transacoes.slice(indiceInicio, indiceInicio + ITENS_POR_PAGINA)
+  const transacoesPaginadas = transacoesMesAtual.slice(indiceInicio, indiceInicio + ITENS_POR_PAGINA)
 
   // Cadastrar Nova Conta Bancária
   const handleCriarConta = async (e: React.FormEvent) => {
@@ -961,11 +975,16 @@ export default function FinancasPage() {
       {/* Topo / Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em' }}>
-            Finanças & Fluxo de Caixa
-          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em' }}>
+              Finanças — {mesAtual.rotuloLongo}
+            </h1>
+            <span className="badge badge-success" style={{ fontSize: '0.8rem', padding: '4px 10px' }}>
+              📅 Mês Atual
+            </span>
+          </div>
           <p style={{ color: 'var(--texto-secundario)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Contas bancárias, cofrinhos, empréstimos recorrentes e faturas conciliadas.
+            Visão focada nas entradas, contas pagas e vencimentos de {mesAtual.rotuloLongo}.
           </p>
         </div>
 
@@ -985,77 +1004,59 @@ export default function FinancasPage() {
         </div>
       </div>
 
-      {/* Gráfico Mensal de Fluxo de Caixa (Entradas vs Saídas) */}
-      <div className="card" style={{ marginBottom: '32px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>📊 Fluxo de Caixa Mensal (Entradas vs Saídas)</h2>
-            <p style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)', marginTop: '2px' }}>
-              Comparativo consolidado dos últimos meses no schema <code>familialm</code>.
-            </p>
+      {/* Resumo Executivo do Mês Atual */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '16px',
+          marginBottom: '32px',
+        }}
+      >
+        <div className="card" style={{ borderLeft: '4px solid var(--cor-sucesso)' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)', fontWeight: 600 }}>
+            ⬇️ Entradas em {mesAtual.nomeMes}
           </div>
-
-          <div style={{ display: 'flex', gap: '16px', fontSize: '0.8rem', fontWeight: 600 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: 'var(--cor-sucesso)' }} />
-              Entradas (Receitas)
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: 'var(--cor-perigo)' }} />
-              Saídas (Despesas)
-            </span>
+          <div style={{ fontSize: '1.55rem', fontWeight: 800, color: 'var(--cor-sucesso)', marginTop: '6px' }}>
+            R$ {resumoMesAtual.receitas.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
         </div>
 
-        {/* Gráfico de Barras Responsivo em Vanilla CSS */}
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', gap: '16px', height: '200px', paddingTop: '24px', borderBottom: '1px solid var(--borda)' }}>
-          {dadosGrafico.map((mes) => {
-            const alturaRec = Math.max((mes.receitas / maxValorGrafico) * 160, mes.receitas > 0 ? 6 : 0)
-            const alturaDesp = Math.max((mes.despesas / maxValorGrafico) * 160, mes.despesas > 0 ? 6 : 0)
-
-            return (
-              <div key={mes.chave} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', flex: 1, height: '100%', justifyContent: 'flex-end' }}>
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end', height: '160px', width: '100%', maxWidth: '64px', justifyContent: 'center' }}>
-                  {/* Barra de Receitas */}
-                  <div
-                    title={`Receitas: R$ ${mes.receitas.toFixed(2)}`}
-                    style={{
-                      width: '24px',
-                      height: `${alturaRec}px`,
-                      backgroundColor: 'var(--cor-sucesso)',
-                      borderRadius: '4px 4px 0 0',
-                      transition: 'height 0.3s ease',
-                    }}
-                  />
-                  {/* Barra de Despesas */}
-                  <div
-                    title={`Despesas: R$ ${mes.despesas.toFixed(2)}`}
-                    style={{
-                      width: '24px',
-                      height: `${alturaDesp}px`,
-                      backgroundColor: 'var(--cor-perigo)',
-                      borderRadius: '4px 4px 0 0',
-                      transition: 'height 0.3s ease',
-                    }}
-                  />
-                </div>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--texto-secundario)' }}>
-                  {mes.rotulo}
-                </span>
-              </div>
-            )
-          })}
+        <div className="card" style={{ borderLeft: '4px solid #3b82f6' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)', fontWeight: 600 }}>
+            ✅ Pagas em {mesAtual.nomeMes}
+          </div>
+          <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#1e293b', marginTop: '6px' }}>
+            R$ {resumoMesAtual.despesasPagas.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          </div>
         </div>
 
-        {/* Resumo Numérico sob o Gráfico */}
-        <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '16px', flexWrap: 'wrap', gap: '12px', textAlign: 'center' }}>
-          {dadosGrafico.map((mes) => (
-            <div key={mes.chave} style={{ fontSize: '0.75rem' }}>
-              <div style={{ color: 'var(--texto-secundario)', fontWeight: 500 }}>{mes.rotulo}</div>
-              <div style={{ color: 'var(--cor-sucesso)', fontWeight: 600 }}>+R$ {mes.receitas.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</div>
-              <div style={{ color: 'var(--cor-perigo)', fontWeight: 600 }}>-R$ {mes.despesas.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</div>
-            </div>
-          ))}
+        <div className="card" style={{ borderLeft: '4px solid var(--cor-alerta)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)', fontWeight: 600 }}>
+              🧾 A Pagar em {mesAtual.nomeMes}
+            </span>
+            <span className="badge badge-warning">{resumoMesAtual.qtdPendentes} pendentes</span>
+          </div>
+          <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#b45309', marginTop: '6px' }}>
+            R$ {resumoMesAtual.despesasPendentes.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          </div>
+        </div>
+
+        <div className="card" style={{ borderLeft: `4px solid ${saldoMesAtual >= 0 ? 'var(--cor-sucesso)' : 'var(--cor-perigo)'}` }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)', fontWeight: 600 }}>
+            💰 Saldo do Mês ({mesAtual.rotuloCurto})
+          </div>
+          <div
+            style={{
+              fontSize: '1.55rem',
+              fontWeight: 800,
+              color: saldoMesAtual >= 0 ? 'var(--cor-sucesso)' : 'var(--cor-perigo)',
+              marginTop: '6px',
+            }}
+          >
+            R$ {saldoMesAtual.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          </div>
         </div>
       </div>
 
@@ -1376,9 +1377,11 @@ export default function FinancasPage() {
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>Transações e Contas</h2>
+            <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>
+              Lançamentos de {mesAtual.rotuloLongo}
+            </h2>
             <p style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)', marginTop: '2px' }}>
-              Mostrando {transacoes.length > 0 ? indiceInicio + 1 : 0} a {Math.min(indiceInicio + ITENS_POR_PAGINA, transacoes.length)} de {transacoes.length} lançamentos.
+              Mostrando {transacoesMesAtual.length > 0 ? indiceInicio + 1 : 0} a {Math.min(indiceInicio + ITENS_POR_PAGINA, transacoesMesAtual.length)} de {transacoesMesAtual.length} lançamentos deste mês.
             </p>
           </div>
 
@@ -1410,9 +1413,9 @@ export default function FinancasPage() {
           )}
         </div>
 
-        {transacoes.length === 0 && !carregando ? (
+        {transacoesMesAtual.length === 0 && !carregando ? (
           <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--texto-secundario)' }}>
-            Nenhuma transação financeira registrada no banco ainda.
+            Nenhum lançamento financeiro registrado para {mesAtual.rotuloLongo} ainda.
           </div>
         ) : (
           <>

@@ -5,8 +5,30 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase/client'
 import { useFamilia } from '@/lib/tenant/FamiliaContext'
 
+function obterIntervaloMesAtualBelem() {
+  const hojeStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Belem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+  const [anoStr, mesStr] = hojeStr.split('-')
+  const ano = Number(anoStr)
+  const mes = Number(mesStr)
+  const ultimoDia = new Date(ano, mes, 0).getDate()
+  const inicioMes = `${anoStr}-${mesStr}-01`
+  const fimMes = `${anoStr}-${mesStr}-${String(ultimoDia).padStart(2, '0')}`
+  const nomes = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ]
+  const nomeMes = nomes[mes - 1] || mesStr
+  return { hojeStr, inicioMes, fimMes, nomeMes, rotuloMesAno: `${nomeMes}/${anoStr}` }
+}
+
 export default function DashboardPage() {
   const { familia, usuarioAtual } = useFamilia()
+  const mesAtualInfo = obterIntervaloMesAtualBelem()
   const [balancoLivre, setBalancoLivre] = useState(0)
   const [contasPendentes, setContasPendentes] = useState(0)
   const [pendentesCount, setPendentesCount] = useState(0)
@@ -19,11 +41,14 @@ export default function DashboardPage() {
     async function carregarDashboard() {
       try {
         setCarregando(true)
+        const { hojeStr: hojeBelemStr, inicioMes, fimMes } = obterIntervaloMesAtualBelem()
 
-        // 1. Transações para cálculo do balanço
+        // 1. Transações estritamente do MÊS ATUAL para cálculo do balanço mensal
         const { data: transacoes } = await supabase
           .from('transacoes_financeiras')
-          .select('tipo, valor, status')
+          .select('tipo, valor, status, data_vencimento')
+          .gte('data_vencimento', inicioMes)
+          .lte('data_vencimento', fimMes)
 
         if (transacoes) {
           let receitas = 0
@@ -37,7 +62,7 @@ export default function DashboardPage() {
               receitas += v
             } else {
               despesas += v
-              if (t.status === 'pendente') {
+              if (t.status !== 'pago') {
                 pendentes += v
                 countPendentes++
               }
@@ -50,12 +75,6 @@ export default function DashboardPage() {
         }
 
         // 2. Tarefas e Moedas (com auto-reset por período no fuso America/Belem)
-        const hojeBelemStr = new Intl.DateTimeFormat('en-CA', {
-          timeZone: 'America/Belem',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(new Date())
 
         const { data: rotinas } = await supabase
           .from('tarefas_rotinas')
@@ -215,10 +234,10 @@ export default function DashboardPage() {
                 💰
               </span>
               <span style={{ fontSize: '0.9rem', color: '#475569', fontWeight: 600 }}>
-                Saldo Livre da Casa
+                Saldo do Mês ({mesAtualInfo.nomeMes})
               </span>
             </div>
-            <span className="badge badge-success">{carregando ? '...' : 'Atualizado'}</span>
+            <span className="badge badge-success">{carregando ? '...' : mesAtualInfo.rotuloMesAno}</span>
           </div>
           <div
             style={{
@@ -230,7 +249,7 @@ export default function DashboardPage() {
             R$ {balancoLivre.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
           <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '8px' }}>
-            Diferença entre entradas e despesas registradas
+            Entradas menos despesas de {mesAtualInfo.nomeMes.toLowerCase()}
           </p>
         </div>
 
@@ -252,7 +271,7 @@ export default function DashboardPage() {
                 🧾
               </span>
               <span style={{ fontSize: '0.9rem', color: '#475569', fontWeight: 600 }}>
-                Contas a Pagar
+                Contas deste Mês
               </span>
             </div>
             <span className="badge badge-warning">{pendentesCount} em aberto</span>
@@ -261,7 +280,7 @@ export default function DashboardPage() {
             R$ {contasPendentes.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
           <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '8px' }}>
-            Soma das contas aguardando pagamento
+            Aguardando pagamento em {mesAtualInfo.rotuloMesAno}
           </p>
         </div>
 
