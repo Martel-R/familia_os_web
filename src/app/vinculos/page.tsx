@@ -347,7 +347,56 @@ export default function VinculosPage() {
                 color: '#334155',
               }}
             >
-              {google.connected ? (
+              {google.accounts.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {google.accounts.map((acc) => (
+                    <div
+                      key={acc.email}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '12px',
+                        backgroundColor: '#ffffff',
+                        border: `1px solid ${acc.needsReconnect ? '#fcd34d' : '#a7f3d0'}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                        <strong style={{ color: '#0f172a', fontSize: '0.86rem' }}>{acc.email}</strong>
+                        <div style={{ display: 'flex', gap: '6px', fontSize: '0.75rem', fontWeight: 700 }}>
+                          <span style={{ color: acc.hasGmail ? '#047857' : '#b45309' }}>
+                            {acc.hasGmail ? '📧 Gmail ✅' : '📧 Gmail ⚠️'}
+                          </span>
+                          <span style={{ color: acc.hasCalendar ? '#047857' : '#b45309' }}>
+                            {acc.hasCalendar ? '📅 Agenda ✅' : '📅 Agenda ⚠️'}
+                          </span>
+                        </div>
+                      </div>
+                      <div style={{ fontSize: '0.77rem', color: '#475569' }}>{acc.reason}</div>
+                      {acc.needsReconnect && (
+                        <button
+                          type="button"
+                          onClick={() => void conectarGoogle('/vinculos', acc.email)}
+                          style={{
+                            alignSelf: 'flex-start',
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            backgroundColor: '#2563eb',
+                            color: '#ffffff',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          🔄 Reconectar {acc.email} (Gmail + Agenda)
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : google.connected ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <div>
                     Conta vinculada:{' '}
@@ -355,17 +404,10 @@ export default function VinculosPage() {
                       {google.email || 'Conta Google Ativa'}
                     </strong>
                   </div>
-                  {google.updatedAt && (
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                      Última atualização:{' '}
-                      {new Date(google.updatedAt).toLocaleString('pt-BR')}
-                    </div>
-                  )}
                 </div>
               ) : (
                 <span>
-                  Nenhuma conta Google vinculada ainda. Conecte abaixo para sincronizar os eventos
-                  da família.
+                  Nenhuma conta Google vinculada ainda. Conecte abaixo para liberar Gmail e Google Agenda na Ev Live.
                 </span>
               )}
             </div>

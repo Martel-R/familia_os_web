@@ -20,12 +20,24 @@ export function buildIcsStorageKey(familiaId: string): string {
   return `familia_os_ics_feed_${familiaId}`
 }
 
+export interface DiagnosedGoogleAccountItem {
+  email: string
+  valid: boolean
+  hasGmail: boolean
+  hasCalendar: boolean
+  needsReconnect: boolean
+  reason: string
+  updatedAt?: string
+}
+
 export interface GoogleAccountState {
   carregando: boolean
   configured: boolean
   connected: boolean
   email?: string
   updatedAt?: string
+  needsAttention?: boolean
+  accounts: DiagnosedGoogleAccountItem[]
   sincronizando: boolean
   feedback?: string
   instrucaoOAuth?: {
@@ -90,6 +102,7 @@ export function useAccountLinks() {
     carregando: true,
     configured: false,
     connected: false,
+    accounts: [],
     sincronizando: false,
     instrucaoOAuth: null,
   })
@@ -143,22 +156,26 @@ export function useAccountLinks() {
         connected: Boolean(data.connected),
         email: typeof data.email === 'string' ? data.email : undefined,
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+        needsAttention: Boolean(data.needsAttention),
+        accounts: Array.isArray(data.accounts) ? data.accounts : [],
       }))
     } catch {
       setGoogle((prev) => ({ ...prev, carregando: false }))
     }
   }, [])
 
-  const conectarGoogle = useCallback(async (returnTo: string = '/vinculos') => {
-    setGoogle((prev) => ({ ...prev, feedback: undefined, instrucaoOAuth: null }))
-    try {
-      const originParam =
-        typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : ''
-      const returnParam = encodeURIComponent(returnTo)
-      const res = await fetch(
-        `/api/google-calendar/auth-url?origin=${originParam}&returnTo=${returnParam}`,
-        { cache: 'no-store' }
-      )
+  const conectarGoogle = useCallback(
+    async (returnTo: string = '/vinculos', loginHint?: string) => {
+      setGoogle((prev) => ({ ...prev, feedback: undefined, instrucaoOAuth: null }))
+      try {
+        const originParam =
+          typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : ''
+        const returnParam = encodeURIComponent(returnTo)
+        const hintQuery = loginHint ? `&loginHint=${encodeURIComponent(loginHint)}` : ''
+        const res = await fetch(
+          `/api/google-calendar/auth-url?origin=${originParam}&returnTo=${returnParam}${hintQuery}`,
+          { cache: 'no-store' }
+        )
       const data = await res.json()
       if (!data.configured || !data.url) {
         setGoogle((prev) => ({

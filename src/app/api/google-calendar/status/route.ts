@@ -1,42 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connection } from 'next/server'
-import { getGoogleOAuthCredentials } from '@/lib/google-calendar'
-import { supabase } from '@/lib/supabase/client'
+import { diagnoseAndRefreshGoogleAccounts } from '@/lib/google-calendar'
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   await connection()
-  const { clientId, clientSecret } = getGoogleOAuthCredentials()
-  const isConfigured = Boolean(clientId && clientSecret)
-
   try {
-    const { data, error } = await supabase
-      .from('integracoes_google')
-      .select('*')
-      .eq('ativo', true)
-      .order('atualizado_em', { ascending: false })
-      .limit(1)
-
-    if (error || !data || data.length === 0) {
-      return NextResponse.json({
-        configured: isConfigured,
-        connected: false,
-      })
-    }
-
-    const integracao = data[0]
+    const { configured, accounts } = await diagnoseAndRefreshGoogleAccounts(false)
+    const validAccounts = accounts.filter((a) => a.valid)
+    const primary = validAccounts[0] || accounts[0]
 
     return NextResponse.json({
-      configured: isConfigured,
-      connected: true,
-      email: integracao.email,
-      tokenExpiresAt: integracao.token_expires_at,
-      updatedAt: integracao.atualizado_em,
+      configured,
+      connected: validAccounts.length > 0,
+      email: primary?.email,
+      hasGmail: validAccounts.some((a) => a.hasGmail),
+      hasCalendar: validAccounts.some((a) => a.hasCalendar),
+      needsAttention: accounts.some((a) => a.needsReconnect),
+      updatedAt: primary?.updatedAt,
+      accounts,
     })
   } catch (err: any) {
     return NextResponse.json({
-      configured: isConfigured,
+      configured: false,
       connected: false,
-      error: err.message,
+      accounts: [],
+      error: err?.message || 'Erro ao consultar status Google',
     })
   }
 }

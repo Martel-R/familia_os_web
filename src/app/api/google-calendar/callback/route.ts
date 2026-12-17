@@ -47,8 +47,16 @@ export async function GET(req: NextRequest) {
     const userInfo = await userInfoRes.json()
     const emailGoogle = userInfo.email || 'conta.google@familia.com'
 
-    // 3. Salvar no Supabase
+    // 3. Salvar no Supabase preservando refresh_token anterior caso o Google não envie novo
     const expiresAt = new Date(Date.now() + (tokenData.expires_in || 3600) * 1000).toISOString()
+
+    const { data: existente } = await supabase
+      .from('integracoes_google')
+      .select('refresh_token')
+      .eq('email', emailGoogle)
+      .maybeSingle()
+
+    const refreshTokenFinal = tokenData.refresh_token || existente?.refresh_token || null
 
     const { error: dbError } = await supabase
       .from('integracoes_google')
@@ -56,7 +64,7 @@ export async function GET(req: NextRequest) {
         {
           email: emailGoogle,
           access_token: tokenData.access_token,
-          refresh_token: tokenData.refresh_token || null,
+          refresh_token: refreshTokenFinal,
           token_expires_at: expiresAt,
           ativo: true,
           atualizado_em: new Date().toISOString(),
