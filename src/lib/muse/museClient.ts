@@ -162,11 +162,11 @@ export async function fetchMuseConfig(
     mascarar_pii: true,
     exigir_aprovacao_acoes: true,
     limite_aprovacao_financeira: 100,
-    nome_agente: 'Muse Familiar',
+    nome_agente: 'Ev',
     personalidade_agente: 'estrategista_acolhedor',
     voz_preferida: 'pt-BR-Francisca',
     avatar_config: { ...DEFAULT_AVATAR_FAMILIA },
-    nome_muse_pessoal: 'Meu Muse',
+    nome_muse_pessoal: 'Ev',
     voz_muse_pessoal: 'pt-BR-Francisca',
     avatar_muse_pessoal: { ...DEFAULT_AVATAR_PESSOAL },
   }
@@ -247,9 +247,11 @@ export async function fetchMuseConfig(
             ? cfg.limite_aprovacao_financeira
             : Number(cfg.limite_aprovacao_financeira) || 100,
         nome_agente:
-          typeof cfg.nome_agente === 'string' && cfg.nome_agente
+          typeof cfg.nome_agente === 'string' &&
+          cfg.nome_agente &&
+          !['Muse Familiar', 'Muse da Casa', 'Meu Muse'].includes(cfg.nome_agente)
             ? cfg.nome_agente
-            : baseDefault.nome_agente,
+            : 'Ev',
         personalidade_agente:
           typeof cfg.personalidade_agente === 'string' && cfg.personalidade_agente
             ? cfg.personalidade_agente
@@ -263,9 +265,11 @@ export async function fetchMuseConfig(
           'familia'
         ),
         nome_muse_pessoal:
-          typeof pess.nome_muse_pessoal === 'string' && pess.nome_muse_pessoal
+          typeof pess.nome_muse_pessoal === 'string' &&
+          pess.nome_muse_pessoal &&
+          !['Muse Familiar', 'Muse da Casa', 'Meu Muse'].includes(pess.nome_muse_pessoal)
             ? pess.nome_muse_pessoal
-            : baseDefault.nome_muse_pessoal,
+            : 'Ev',
         voz_muse_pessoal:
           typeof pess.voz_muse_pessoal === 'string' && pess.voz_muse_pessoal
             ? pess.voz_muse_pessoal

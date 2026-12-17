@@ -113,7 +113,7 @@ export function MuseAvatarCustomizer({
     normalizeAvatarConfig(initialAvatarConfig, escopo)
   )
   const [nome, setNome] = useState<string>(
-    initialNome || (escopo === 'pessoal' ? 'Meu Muse' : 'Muse Familiar')
+    initialNome || 'Ev'
   )
   const [voz, setVoz] = useState<string>(initialVoz || 'pt-BR-Francisca')
   const [personalidade, setPersonalidade] = useState<string>(
@@ -126,7 +126,7 @@ export function MuseAvatarCustomizer({
 
   useEffect(() => {
     setConfig(normalizeAvatarConfig(initialAvatarConfig, escopo))
-    setNome(initialNome || (escopo === 'pessoal' ? 'Meu Muse' : 'Muse Familiar'))
+    setNome(initialNome || 'Ev')
     setVoz(initialVoz || 'pt-BR-Francisca')
     setPersonalidade(initialPersonalidade || 'estrategista_acolhedor')
     setFeedback(null)
@@ -215,7 +215,7 @@ export function MuseAvatarCustomizer({
 
     try {
       const nomeLimpo =
-        nome.trim() || (escopo === 'pessoal' ? 'Meu Muse' : 'Muse Familiar')
+        nome.trim() || 'Ev'
 
       const payloadApi =
         escopo === 'pessoal'
@@ -292,8 +292,8 @@ export function MuseAvatarCustomizer({
 
       setFeedback(
         escopo === 'pessoal'
-          ? `✨ Mascote do seu Muse Pessoal ("${nomeLimpo}") salvo com sucesso!`
-          : `🏠 Mascote do Muse da Casa ("${nomeLimpo}") salvo para toda a família!`
+          ? `✨ Mascote Pessoal ("${nomeLimpo}") salvo com sucesso!`
+          : `🏠 Mascote da Casa ("${nomeLimpo}") salvo para toda a família!`
       )
 
       onSaved?.({
@@ -322,8 +322,8 @@ export function MuseAvatarCustomizer({
           style={{ fontSize: '0.75rem', padding: '4px 12px' }}
         >
           {escopo === 'pessoal'
-            ? '👤 Customizando Meu Muse Pessoal 🔒'
-            : '🏠 Customizando Muse da Casa (Família)'}
+            ? '👤 Customizando Ev Pessoal 🔒'
+            : '🏠 Customizando Ev da Casa (Família)'}
         </span>
 
         <MuseAvatar
@@ -335,7 +335,7 @@ export function MuseAvatarCustomizer({
 
         <div>
           <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>
-            {nome || (escopo === 'pessoal' ? 'Meu Muse' : 'Muse Familiar')}
+            {nome || 'Ev'}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--texto-secundario)', marginTop: '2px' }}>
             Clique abaixo para testar as reações vivas!
@@ -411,7 +411,7 @@ export function MuseAvatarCustomizer({
         >
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">
-              {escopo === 'pessoal' ? 'Nome do seu Muse Pessoal' : 'Nome do Muse da Casa'}
+              {escopo === 'pessoal' ? 'Nome do seu Avatar Pessoal' : 'Nome do Avatar da Casa'}
             </label>
             <input
               type="text"
@@ -419,7 +419,7 @@ export function MuseAvatarCustomizer({
               maxLength={80}
               value={nome}
               onChange={(e) => setNome(e.target.value)}
-              placeholder={escopo === 'pessoal' ? 'Ex: Lumi, Kitsune, Meu Muse' : 'Ex: Corujinha Martel'}
+              placeholder="Ex: Ev"
               required
             />
           </div>
@@ -669,8 +669,8 @@ export function MuseAvatarCustomizer({
             {salvando
               ? 'Salvando Mascote...'
               : escopo === 'pessoal'
-              ? '💾 Salvar Meu Muse Pessoal'
-              : '💾 Salvar Muse da Casa'}
+              ? '💾 Salvar Ev Pessoal'
+              : '💾 Salvar Ev da Casa'}
           </button>
         </div>
       </div>

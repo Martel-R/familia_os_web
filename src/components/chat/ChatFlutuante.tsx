@@ -34,7 +34,7 @@ export function ChatFlutuante() {
     {
       id: '1',
       remetente: 'bot',
-      texto: 'Olá! Sou o seu Muse Soberano criptografado (AES-256-GCM). Escolha acima entre Pessoal 🔒 ou Família 🏠 e me peça qualquer ação!',
+      texto: 'Olá! Eu sou o Ev, seu agente soberano criptografado (AES-256-GCM). Escolha acima entre Pessoal 🔒 ou Família 🏠 e me peça qualquer ação!',
     },
   ])
   const [input, setInput] = useState('')
@@ -57,8 +57,8 @@ export function ChatFlutuante() {
     escopo === 'pessoal' ? config?.avatar_muse_pessoal : config?.avatar_config
   const nomeMuse =
     escopo === 'pessoal'
-      ? config?.nome_muse_pessoal || 'Meu Muse'
-      : config?.nome_agente || 'Muse Familiar'
+      ? config?.nome_muse_pessoal || 'Ev'
+      : config?.nome_agente || 'Ev'
 
   const enviarPergunta = async (perguntaTexto: string) => {
     if (!perguntaTexto.trim() || carregando) return

@@ -464,7 +464,7 @@ export function MusePrivacyPanel({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
           <div>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-              🧠 Memórias Criptografadas ({escopo === 'pessoal' ? '👤 Meu Muse Pessoal' : '🏠 Muse da Casa'})
+              🧠 Memórias Criptografadas ({escopo === 'pessoal' ? '👤 Ev Pessoal' : '🏠 Ev da Casa'})
             </h3>
             <p style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)' }}>
               Ao contrário do Muse da Meta, aqui você vê tudo o que o agente sabe e apaga fisicamente com prova SHA-256.

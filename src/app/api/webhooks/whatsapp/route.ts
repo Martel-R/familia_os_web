@@ -196,7 +196,7 @@ export async function POST(request: Request) {
             headers: { 'Content-Type': 'application/json', apikey: apiKey },
             body: JSON.stringify({
               number: numeroRemetente,
-              text: `_[Mensagem gerada pelo seu Agente IA Muse Soberano — Familia OS]_\n\n${textoRespostaMuse}`,
+              text: `_[Mensagem gerada pelo seu Agente IA Ev — Familia OS]_\n\n${textoRespostaMuse}`,
             }),
           })
         }

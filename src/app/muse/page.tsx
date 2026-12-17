@@ -102,8 +102,8 @@ export default function MusePage() {
       : config?.avatar_config
   const nomeMuseAtivo =
     escopo === 'pessoal'
-      ? config?.nome_muse_pessoal || 'Meu Muse'
-      : config?.nome_agente || 'Muse Familiar'
+      ? config?.nome_muse_pessoal || 'Ev'
+      : config?.nome_agente || 'Ev'
   const vozAtiva =
     escopo === 'pessoal'
       ? config?.voz_muse_pessoal || 'pt-BR-Francisca'
@@ -405,7 +405,7 @@ export default function MusePage() {
               color: escopo === 'pessoal' ? '#fff' : 'var(--texto-principal)',
             }}
           >
-            👤 Meu Muse Pessoal 🔒
+            👤 Ev Pessoal 🔒
           </button>
           <button
             type="button"
@@ -421,7 +421,7 @@ export default function MusePage() {
               color: escopo === 'familia' ? '#fff' : 'var(--texto-principal)',
             }}
           >
-            🏠 Muse da Casa
+            🏠 Ev da Casa
           </button>
         </div>
       </div>

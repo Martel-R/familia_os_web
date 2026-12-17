@@ -15,7 +15,7 @@ interface ItemNavegacao {
 
 const ITENS_MENU: ItemNavegacao[] = [
   { rotulo: 'Painel Geral', caminho: '/', icone: '📊' },
-  { rotulo: 'Muse Soberano', caminho: '/muse', icone: '✨', destaque: true, selo: 'E2EE' },
+  { rotulo: 'Ev • Agente IA', caminho: '/muse', icone: '✨', destaque: true, selo: 'E2EE' },
   { rotulo: 'Finanças', caminho: '/financas', icone: '💰' },
   { rotulo: 'Rotinas & Gamificação', caminho: '/rotinas', icone: '⭐' },
   { rotulo: 'Membros da Família', caminho: '/usuarios', icone: '👥' },
