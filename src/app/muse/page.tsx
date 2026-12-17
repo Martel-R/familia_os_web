@@ -631,7 +631,7 @@ export default function MusePage() {
         rec.onerror = () => setAvatarState('idle')
         rec.start()
       } else {
-        alert('Permita o acesso ao microfone no navegador para conversar por voz com seu Muse.')
+        alert('Permita o acesso ao microfone no navegador para conversar por voz com a Ev.')
       }
     }
   }

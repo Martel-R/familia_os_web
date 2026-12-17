@@ -369,7 +369,7 @@ export default function UsuariosPage() {
                     </span>
                   </div>
 
-                  {/* E-mail Vinculado ao Supabase Auth & WhatsApp do Muse */}
+                  {/* E-mail Vinculado ao Supabase Auth & WhatsApp da Ev */}
                   <div style={{ marginBottom: '12px', fontSize: '0.825rem', color: 'var(--texto-secundario)', wordBreak: 'break-all', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <div>
                       <span style={{ marginRight: '6px' }}>✉️</span>
@@ -377,7 +377,7 @@ export default function UsuariosPage() {
                     </div>
                     <div>
                       <span style={{ marginRight: '6px' }}>📱</span>
-                      <span>{u.telefone ? `WhatsApp Muse: ${u.telefone}` : 'WhatsApp Muse não vinculado'}</span>
+                      <span>{u.telefone ? `WhatsApp Ev: ${u.telefone}` : 'WhatsApp da Ev não vinculado'}</span>
                     </div>
                   </div>
 
@@ -633,7 +633,7 @@ export default function UsuariosPage() {
               </div>
 
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">WhatsApp Vinculado ao Muse (com DDD)</label>
+                <label className="form-label">WhatsApp Vinculado à Ev (com DDD)</label>
                 <input
                   type="tel"
                   className="input"

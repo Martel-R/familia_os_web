@@ -790,7 +790,7 @@ export function MuseAvatar({
     <div
       className={`${styles.avatarWrapper} ${className}`}
       style={{ width: `${size}px`, height: `${size}px` }}
-      aria-label={`Mascote Muse (${especie} - ${state})`}
+      aria-label={`Avatar da Ev (${especie} - ${state})`}
     >
       <svg viewBox="0 0 200 200" className={styles.avatarSvg}>
         <defs>

@@ -249,7 +249,7 @@ export async function fetchMuseConfig(
         nome_agente:
           typeof cfg.nome_agente === 'string' &&
           cfg.nome_agente &&
-          !['Muse Familiar', 'Muse da Casa', 'Meu Muse'].includes(cfg.nome_agente)
+          !['Muse Familiar', 'Muse da Casa', 'Meu Muse', 'Muse', 'Muse Pessoal'].includes(cfg.nome_agente)
             ? cfg.nome_agente
             : 'Ev',
         personalidade_agente:
@@ -267,7 +267,7 @@ export async function fetchMuseConfig(
         nome_muse_pessoal:
           typeof pess.nome_muse_pessoal === 'string' &&
           pess.nome_muse_pessoal &&
-          !['Muse Familiar', 'Muse da Casa', 'Meu Muse'].includes(pess.nome_muse_pessoal)
+          !['Muse Familiar', 'Muse da Casa', 'Meu Muse', 'Muse', 'Muse Pessoal'].includes(pess.nome_muse_pessoal)
             ? pess.nome_muse_pessoal
             : 'Ev',
         voz_muse_pessoal:

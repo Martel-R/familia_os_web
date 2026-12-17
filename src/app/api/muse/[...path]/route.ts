@@ -44,7 +44,7 @@ async function proxyMuseRequest(req: NextRequest, context: RouteContext) {
 
     const bases = getCandidateBaseUrls()
     let lastStatus = 502
-    let lastText = 'Serviço Muse Soberano indisponível.'
+    let lastText = 'Serviço da Ev Soberana indisponível.'
     let lastContentType = 'application/json'
 
     for (const base of bases) {
@@ -83,7 +83,7 @@ async function proxyMuseRequest(req: NextRequest, context: RouteContext) {
           error:
             err instanceof Error
               ? err.message
-              : 'Falha de conexão com o motor Muse IA.',
+              : 'Falha de conexão com o motor Ev IA.',
         })
       }
     }
@@ -98,7 +98,7 @@ async function proxyMuseRequest(req: NextRequest, context: RouteContext) {
         error:
           error instanceof Error
             ? error.message
-            : 'Erro interno no proxy Muse Soberano.',
+            : 'Erro interno no proxy da Ev Soberana.',
       },
       { status: 500 }
     )

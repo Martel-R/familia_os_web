@@ -96,7 +96,7 @@ export function MuseSpacesPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      if (!res.ok) throw new Error('Falha ao criar Espaço Muse')
+      if (!res.ok) throw new Error('Falha ao criar Espaço Inteligente')
       setPrompt('')
       await onReload()
     } catch (err: unknown) {
