@@ -9,43 +9,94 @@ import {
   MuseAvatarState,
   MuseEscopo,
 } from '@/components/muse/MuseAvatar'
-import { MuseFullConfig, fetchMuseConfig } from '@/lib/muse/museClient'
-
-interface Mensagem {
-  id: string
-  remetente: 'usuario' | 'bot'
-  texto: string
-  meta?: string
-}
+import { MuseFullConfig, MuseMensagem, fetchMuseConfig } from '@/lib/muse/museClient'
 
 const SUGESTOES = [
-  'Lance uma despesa de R$ 120 de mercado',
-  'Quais contas e rotinas estão abertas?',
-  'Crie um espaço para nossa viagem',
+  { rotulo: '💡 Apagar a luz', texto: 'Apagar a luz' },
+  { rotulo: '🏠 Como está a casa?', texto: 'Como está a casa?' },
+  { rotulo: '💰 Resumo de gastos', texto: 'Resumo de gastos' },
+  { rotulo: '🛒 Lista de compras', texto: 'Lista de compras' },
 ]
+
+function buildChatStorageKey(familiaId: string, escopo: MuseEscopo, usuarioKey: string): string {
+  return `familia_os_ev_chat_v2:${familiaId}:${escopo}:${usuarioKey}`
+}
+
+function gravarChatStorage(
+  storageKey: string,
+  novasMensagens: MuseMensagem[],
+  novoInput: string
+): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        mensagens: novasMensagens.slice(-120),
+        input: novoInput,
+        updatedAt: Date.now(),
+      })
+    )
+  } catch {}
+}
+
+function criarMensagemLocal(
+  prefixo: 'u' | 'a' | 'err',
+  papel: 'user' | 'assistant',
+  conteudo: string,
+  escopo: MuseEscopo
+): MuseMensagem {
+  return {
+    id: `${prefixo}-${Date.now()}`,
+    papel,
+    conteudo,
+    escopo,
+    superficie: 'web',
+    criado_em: new Date().toISOString(),
+  }
+}
 
 export function ChatFlutuante() {
   const { familiaId, usuarioAtual } = useFamilia()
+  const usuarioId = usuarioAtual?.id || null
+  const usuarioKey = usuarioId || 'anon'
   const [aberto, setAberto] = useState(false)
   const [escopo, setEscopo] = useState<MuseEscopo>('familia')
   const [avatarState, setAvatarState] = useState<MuseAvatarState>('idle')
   const [config, setConfig] = useState<MuseFullConfig | null>(null)
-  const [mensagens, setMensagens] = useState<Mensagem[]>([
-    {
-      id: '1',
-      remetente: 'bot',
-      texto: 'Olá! Eu sou o Ev, seu agente soberano criptografado (AES-256-GCM). Escolha acima entre Pessoal 🔒 ou Família 🏠 e me peça qualquer ação!',
-    },
-  ])
+  const [mensagens, setMensagens] = useState<MuseMensagem[]>([])
   const [input, setInput] = useState('')
   const [carregando, setCarregando] = useState(false)
   const finalMensagensRef = useRef<HTMLDivElement>(null)
+  const hydratedKeyRef = useRef<string | null>(null)
+
+  const storageKey = buildChatStorageKey(familiaId, escopo, usuarioKey)
 
   useEffect(() => {
-    fetchMuseConfig(familiaId, usuarioAtual?.id || null)
+    fetchMuseConfig(familiaId, usuarioId)
       .then(setConfig)
       .catch(() => {})
-  }, [familiaId, usuarioAtual?.id, aberto])
+  }, [familiaId, usuarioId, aberto])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const raw = window.localStorage.getItem(storageKey)
+      if (raw) {
+        const parsed = JSON.parse(raw) as { mensagens?: MuseMensagem[]; input?: string }
+        setMensagens(Array.isArray(parsed.mensagens) ? parsed.mensagens : [])
+        setInput(typeof parsed.input === 'string' ? parsed.input : '')
+      } else {
+        setMensagens([])
+        setInput('')
+      }
+      hydratedKeyRef.current = storageKey
+    } catch {}
+  }, [storageKey, aberto])
+
+  const persistirLocal = (novasMensagens: MuseMensagem[], novoInput: string) => {
+    gravarChatStorage(storageKey, novasMensagens, novoInput)
+  }
 
   useEffect(() => {
     if (aberto) {
@@ -61,12 +112,20 @@ export function ChatFlutuante() {
       : config?.nome_agente || 'Ev'
 
   const enviarPergunta = async (perguntaTexto: string) => {
-    if (!perguntaTexto.trim() || carregando) return
+    const limpa = perguntaTexto.trim()
+    if (!limpa || carregando) return
+    if (escopo === 'pessoal' && !usuarioId) {
+      alert('Entre com o seu perfil da família para conversar no espaço pessoal.')
+      return
+    }
 
-    setMensagens((prev) => [
-      ...prev,
-      { id: Math.random().toString(), remetente: 'usuario', texto: perguntaTexto },
-    ])
+    const msgUser = criarMensagemLocal('u', 'user', limpa, escopo)
+
+    setMensagens((prev) => {
+      const next = [...prev, msgUser]
+      persistirLocal(next, '')
+      return next
+    })
     setInput('')
     setCarregando(true)
     setAvatarState('thinking')
@@ -76,9 +135,9 @@ export function ChatFlutuante() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          mensagem: perguntaTexto,
+          mensagem: limpa,
           familia_id: familiaId,
-          usuario_id: usuarioAtual?.id || null,
+          usuario_id: usuarioId,
           usuario_nome: usuarioAtual?.nome || 'Membro',
           usuario_perfil: usuarioAtual?.perfil || 'pai_admin',
           escopo,
@@ -91,26 +150,34 @@ export function ChatFlutuante() {
       }
 
       const data = await response.json()
-      setMensagens((prev) => [
-        ...prev,
-        {
-          id: Math.random().toString(),
-          remetente: 'bot',
-          texto: data.resposta || 'Ação processada com sucesso.',
-          meta: `🛡️ AES-256-GCM • ${data.modo_ia_utilizado || 'Soberano'}`,
-        },
-      ])
+      const msgBot = criarMensagemLocal(
+        'a',
+        'assistant',
+        data.resposta || 'Prontinho! Ação concluída.',
+        escopo
+      )
+
+      setMensagens((prev) => {
+        const next = [...prev, msgBot]
+        persistirLocal(next, '')
+        return next
+      })
       setAvatarState('celebrating')
       setTimeout(() => setAvatarState('idle'), 1500)
     } catch {
-      setMensagens((prev) => [
-        ...prev,
-        {
-          id: Math.random().toString(),
-          remetente: 'bot',
-          texto: '⚠️ Não consegui contatar o enclave do Muse agora. Abra a Central Muse para verificar.',
-        },
-      ])
+      setMensagens((prev) => {
+        const next: MuseMensagem[] = [
+          ...prev,
+          criarMensagemLocal(
+            'err',
+            'assistant',
+            'Não consegui responder agora. Tente novamente em instantes.',
+            escopo
+          ),
+        ]
+        persistirLocal(next, '')
+        return next
+      })
       setAvatarState('idle')
     } finally {
       setCarregando(false)
@@ -128,7 +195,8 @@ export function ChatFlutuante() {
         type="button"
         className={styles.botaoFlutuante}
         onClick={() => setAberto(!aberto)}
-        aria-label="Abrir Muse Soberano"
+        aria-label="Conversar com a Ev"
+        title="Conversar com a Ev"
         style={{ padding: 0, overflow: 'hidden' }}
       >
         {aberto ? (
@@ -146,7 +214,7 @@ export function ChatFlutuante() {
               <div>
                 <div className={styles.titulo}>{nomeMuse}</div>
                 <div className={styles.subtitulo}>
-                  {escopo === 'pessoal' ? '🔒 Enclave Pessoal' : '🏠 Enclave Família'} • AES-256-GCM
+                  {escopo === 'pessoal' ? '🔒 Espaço Pessoal' : '🏠 Assistente da Casa'}
                 </div>
               </div>
             </div>
@@ -154,9 +222,18 @@ export function ChatFlutuante() {
               <Link
                 href="/muse"
                 onClick={() => setAberto(false)}
-                style={{ fontSize: '0.72rem', color: '#fff', textDecoration: 'underline' }}
+                style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  color: '#047857',
+                  backgroundColor: '#ecfdf5',
+                  border: '1px solid #a7f3d0',
+                  padding: '4px 10px',
+                  borderRadius: '9999px',
+                  textDecoration: 'none',
+                }}
               >
-                Hub ↗
+                Abrir tela ↗
               </Link>
               <button
                 type="button"
@@ -173,81 +250,89 @@ export function ChatFlutuante() {
               display: 'flex',
               gap: '4px',
               padding: '6px 10px',
-              backgroundColor: 'var(--bg-hover)',
-              borderBottom: '1px solid var(--borda)',
+              backgroundColor: '#f8fafc',
+              borderBottom: '1px solid #e2e8f0',
             }}
           >
-            <button
-              type="button"
-              onClick={() => setEscopo('pessoal')}
-              style={{
-                flex: 1,
-                padding: '5px 8px',
-                borderRadius: '999px',
-                border: 'none',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                backgroundColor: escopo === 'pessoal' ? '#6366f1' : 'transparent',
-                color: escopo === 'pessoal' ? '#fff' : 'var(--texto-principal)',
-              }}
-            >
-              👤 Pessoal 🔒
-            </button>
             <button
               type="button"
               onClick={() => setEscopo('familia')}
               style={{
                 flex: 1,
-                padding: '5px 8px',
+                padding: '6px 8px',
                 borderRadius: '999px',
                 border: 'none',
-                fontSize: '0.74rem',
+                fontSize: '0.76rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                backgroundColor: escopo === 'familia' ? '#10b981' : 'transparent',
-                color: escopo === 'familia' ? '#fff' : 'var(--texto-principal)',
+                backgroundColor: escopo === 'familia' ? '#059669' : 'transparent',
+                color: escopo === 'familia' ? '#ffffff' : '#475569',
               }}
             >
-              🏠 Família
+              🏠 Casa &amp; Família
+            </button>
+            <button
+              type="button"
+              onClick={() => setEscopo('pessoal')}
+              style={{
+                flex: 1,
+                padding: '6px 8px',
+                borderRadius: '999px',
+                border: 'none',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                backgroundColor: escopo === 'pessoal' ? '#4f46e5' : 'transparent',
+                color: escopo === 'pessoal' ? '#ffffff' : '#475569',
+              }}
+            >
+              👤 Pessoal 🔒
             </button>
           </div>
 
           <div className={styles.mensagensArea}>
+            {mensagens.length === 0 && (
+              <div className={`${styles.mensagem} ${styles.mensagemBot}`}>
+                👋 Oi! Eu sou a <strong>{nomeMuse}</strong>. Posso ajudar com as luzes, gastos, compras ou agenda da casa!
+              </div>
+            )}
+
             {mensagens.map((m) => (
               <div
                 key={m.id}
                 className={`${styles.mensagem} ${
-                  m.remetente === 'usuario'
+                  m.papel === 'user'
                     ? styles.mensagemUsuario
                     : styles.mensagemBot
                 }`}
+                style={
+                  m.papel === 'user'
+                    ? {
+                        backgroundColor: escopo === 'pessoal' ? '#4f46e5' : '#059669',
+                      }
+                    : undefined
+                }
               >
-                <div>{m.texto}</div>
-                {m.meta && (
-                  <div style={{ fontSize: '0.66rem', opacity: 0.78, marginTop: '4px' }}>
-                    {m.meta}
-                  </div>
-                )}
+                <div>{m.conteudo}</div>
               </div>
             ))}
 
             {carregando && (
               <div className={`${styles.mensagem} ${styles.mensagemBot}`}>
-                <em>Processando no Enclave Criptografado... 🛡️</em>
+                <span style={{ color: '#475569' }}>✨ {nomeMuse} está respondendo...</span>
               </div>
             )}
 
-            {mensagens.length === 1 && !carregando && (
+            {mensagens.length === 0 && !carregando && (
               <div className={styles.sugestoesArea}>
                 {SUGESTOES.map((s) => (
                   <button
-                    key={s}
+                    key={s.rotulo}
                     type="button"
                     className={styles.chipSugestao}
-                    onClick={() => enviarPergunta(s)}
+                    onClick={() => enviarPergunta(s.texto)}
                   >
-                    {s}
+                    {s.rotulo}
                   </button>
                 ))}
               </div>
@@ -262,16 +347,25 @@ export function ChatFlutuante() {
               className={styles.inputChat}
               placeholder={
                 escopo === 'pessoal'
-                  ? 'Fale em segredo com seu Muse...'
-                  : 'Peça uma ação ao Muse da Casa...'
+                  ? `Mensagem particular para ${nomeMuse}...`
+                  : `Peça algo para ${nomeMuse}...`
               }
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value)
+                if (hydratedKeyRef.current === storageKey) {
+                  persistirLocal(mensagens, e.target.value)
+                }
+              }}
               disabled={carregando}
             />
             <button
               type="submit"
               className={styles.btnEnviar}
+              style={{
+                backgroundColor: escopo === 'pessoal' ? '#4f46e5' : '#059669',
+                borderRadius: '9999px',
+              }}
               disabled={carregando || !input.trim()}
             >
               ➤

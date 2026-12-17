@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase/client'
+import { useFamilia } from '@/lib/tenant/FamiliaContext'
 
 export default function DashboardPage() {
+  const { familia, usuarioAtual } = useFamilia()
   const [balancoLivre, setBalancoLivre] = useState(0)
   const [contasPendentes, setContasPendentes] = useState(0)
   const [pendentesCount, setPendentesCount] = useState(0)
@@ -105,25 +107,84 @@ export default function DashboardPage() {
     carregarDashboard()
   }, [])
 
+  const primeiroNome = usuarioAtual?.nome ? usuarioAtual.nome.split(' ')[0] : null
+
   return (
-    <div>
-      {/* Cabeçalho do Dashboard */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Banner de Boas-Vindas Acolhedor */}
+      <div
+        className="card"
+        style={{
+          background: 'linear-gradient(135deg, #ffffff 0%, #f0fdf4 65%, #eff6ff 100%)',
+          borderColor: '#d1fae5',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '18px',
+        }}
+      >
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em' }}>
-            Visão Geral da Família
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 12px',
+              borderRadius: '9999px',
+              fontSize: '0.75rem',
+              fontWeight: 700,
+              backgroundColor: '#ecfdf5',
+              color: '#047857',
+              border: '1px solid #a7f3d0',
+              marginBottom: '10px',
+            }}
+          >
+            🏡 {familia.nome || 'Nossa Casa'}
+          </span>
+          <h1
+            style={{
+              fontSize: '1.75rem',
+              fontWeight: 800,
+              color: '#0f172a',
+              letterSpacing: '-0.025em',
+            }}
+          >
+            {primeiroNome ? `Olá, ${primeiroNome}! Que bom ter você aqui.` : 'Resumo do Dia da Família'}
           </h1>
-          <p style={{ color: 'var(--texto-secundario)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Acompanhe o orçamento, rotinas diárias e os próximos compromissos em tempo real via Supabase.
+          <p style={{ color: '#475569', fontSize: '0.92rem', marginTop: '6px' }}>
+            Veja como estão as contas, as tarefas do dia e os próximos compromissos da casa.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <Link href="/financas" className="btn btn-secondary">
-            + Lançar Despesa
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <Link
+            href="/muse"
+            className="btn btn-emerald"
+            style={{ borderRadius: '9999px', padding: '10px 18px' }}
+          >
+            ✨ Falar com a Ev
           </Link>
-          <Link href="/rotinas" className="btn btn-primary">
-            + Nova Tarefa
+          <Link
+            href="/automacao"
+            className="btn btn-secondary"
+            style={{ borderRadius: '9999px', padding: '10px 16px' }}
+          >
+            💡 Luzes da Casa
+          </Link>
+          <Link
+            href="/financas"
+            className="btn btn-secondary"
+            style={{ borderRadius: '9999px', padding: '10px 16px' }}
+          >
+            + Novo Gasto
+          </Link>
+          <Link
+            href="/rotinas"
+            className="btn btn-primary"
+            style={{ borderRadius: '9999px', padding: '10px 16px' }}
+          >
+            + Nova Rotina
           </Link>
         </div>
       </div>
@@ -132,75 +193,150 @@ export default function DashboardPage() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
           gap: '20px',
-          marginBottom: '32px',
         }}
       >
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '0.875rem', color: 'var(--texto-secundario)', fontWeight: 500 }}>
-              Balanço Livre da Casa
-            </span>
-            <span className="badge badge-success">{carregando ? '...' : 'Tempo Real'}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  backgroundColor: '#ecfdf5',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.15rem',
+                }}
+              >
+                💰
+              </span>
+              <span style={{ fontSize: '0.9rem', color: '#475569', fontWeight: 600 }}>
+                Saldo Livre da Casa
+              </span>
+            </div>
+            <span className="badge badge-success">{carregando ? '...' : 'Atualizado'}</span>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 700, color: balancoLivre >= 0 ? 'var(--cor-sucesso)' : 'var(--cor-perigo)' }}>
+          <div
+            style={{
+              fontSize: '1.8rem',
+              fontWeight: 800,
+              color: balancoLivre >= 0 ? '#059669' : '#dc2626',
+            }}
+          >
             R$ {balancoLivre.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)', marginTop: '8px' }}>
-            Calculado sobre todas as receitas e despesas registradas
+          <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '8px' }}>
+            Diferença entre entradas e despesas registradas
           </p>
         </div>
 
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '0.875rem', color: 'var(--texto-secundario)', fontWeight: 500 }}>
-              Contas a Pagar
-            </span>
-            <span className="badge badge-warning">{pendentesCount} Pendentes</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  backgroundColor: '#fffbeb',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.15rem',
+                }}
+              >
+                🧾
+              </span>
+              <span style={{ fontSize: '0.9rem', color: '#475569', fontWeight: 600 }}>
+                Contas a Pagar
+              </span>
+            </div>
+            <span className="badge badge-warning">{pendentesCount} em aberto</span>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a' }}>
             R$ {contasPendentes.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)', marginTop: '8px' }}>
-            Total de despesas com status pendente
+          <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '8px' }}>
+            Soma das contas aguardando pagamento
           </p>
         </div>
 
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '0.875rem', color: 'var(--texto-secundario)', fontWeight: 500 }}>
-              Gamificação Infantil
-            </span>
-            <span className="badge badge-primary">Rotinas Ativas</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  backgroundColor: '#eef2ff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.15rem',
+                }}
+              >
+                ⭐
+              </span>
+              <span style={{ fontSize: '0.9rem', color: '#475569', fontWeight: 600 }}>
+                Moedas das Rotinas
+              </span>
+            </div>
+            <span className="badge badge-primary">Conquistas</span>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>
-            {moedasTotal} <span style={{ fontSize: '1rem', fontWeight: 400, color: 'var(--texto-secundario)' }}>Moedas</span>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a' }}>
+            {moedasTotal}{' '}
+            <span style={{ fontSize: '1rem', fontWeight: 500, color: '#64748b' }}>moedas</span>
           </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)', marginTop: '8px' }}>
-            Moedas resgatáveis por tarefas concluídas
+          <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '8px' }}>
+            Acumuladas nas tarefas concluídas hoje
           </p>
         </div>
       </div>
 
       {/* Seção com Duas Colunas: Tarefas & Eventos */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
-        
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
         {/* Tarefas e Rotinas do Dia */}
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>Rotinas Recentes</h2>
-            <Link href="/rotinas" style={{ fontSize: '0.875rem', color: 'var(--cor-primaria)', fontWeight: 500 }}>
-              Ver todas
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+            <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a' }}>
+              ⭐ Rotinas do Dia
+            </h2>
+            <Link
+              href="/rotinas"
+              style={{
+                fontSize: '0.84rem',
+                color: '#047857',
+                fontWeight: 600,
+                padding: '4px 10px',
+                borderRadius: '9999px',
+                backgroundColor: '#ecfdf5',
+              }}
+            >
+              Ver todas →
             </Link>
           </div>
 
           {tarefas.length === 0 ? (
-            <div style={{ color: 'var(--texto-secundario)', fontSize: '0.875rem', padding: '16px 0', textAlign: 'center' }}>
-              {carregando ? 'Carregando tarefas...' : 'Nenhuma tarefa cadastrada. Adicione sua primeira rotina!'}
+            <div
+              style={{
+                color: '#475569',
+                fontSize: '0.88rem',
+                padding: '28px 16px',
+                textAlign: 'center',
+                backgroundColor: '#f8fafc',
+                borderRadius: '16px',
+                border: '1px solid #e2e8f0',
+              }}
+            >
+              {carregando ? 'Carregando rotinas...' : 'Nenhuma rotina cadastrada ainda. Que tal criar a primeira?'}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {tarefas.map((t) => (
                 <div
                   key={t.id}
@@ -208,19 +344,23 @@ export default function DashboardPage() {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    padding: '12px',
-                    borderRadius: 'var(--raio-md)',
-                    backgroundColor: 'var(--bg-hover)',
+                    gap: '12px',
+                    padding: '13px 15px',
+                    borderRadius: '16px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 500, fontSize: '0.875rem' }}>{t.titulo}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)', textTransform: 'capitalize' }}>
-                      Recorrência: {t.recorrencia} • +{t.moedas_recompensa} Moedas
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
+                      {t.titulo}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', textTransform: 'capitalize', marginTop: '2px' }}>
+                      {t.recorrencia} • +{t.moedas_recompensa} moedas
                     </div>
                   </div>
                   <span className={`badge ${t.esta_concluida ? 'badge-success' : 'badge-warning'}`}>
-                    {t.esta_concluida ? 'Concluído' : 'Pendente'}
+                    {t.esta_concluida ? 'Feita' : 'Para hoje'}
                   </span>
                 </div>
               ))}
@@ -230,19 +370,41 @@ export default function DashboardPage() {
 
         {/* Próximos Eventos & Compromissos */}
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>Próximos Eventos</h2>
-            <Link href="/eventos" style={{ fontSize: '0.875rem', color: 'var(--cor-primaria)', fontWeight: 500 }}>
-              Ver todos
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+            <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a' }}>
+              📅 Próximos Compromissos
+            </h2>
+            <Link
+              href="/eventos"
+              style={{
+                fontSize: '0.84rem',
+                color: '#1d4ed8',
+                fontWeight: 600,
+                padding: '4px 10px',
+                borderRadius: '9999px',
+                backgroundColor: '#eff6ff',
+              }}
+            >
+              Ver agenda →
             </Link>
           </div>
 
           {eventos.length === 0 ? (
-            <div style={{ color: 'var(--texto-secundario)', fontSize: '0.875rem', padding: '16px 0', textAlign: 'center' }}>
-              {carregando ? 'Carregando eventos...' : 'Nenhum evento agendado.'}
+            <div
+              style={{
+                color: '#475569',
+                fontSize: '0.88rem',
+                padding: '28px 16px',
+                textAlign: 'center',
+                backgroundColor: '#f8fafc',
+                borderRadius: '16px',
+                border: '1px solid #e2e8f0',
+              }}
+            >
+              {carregando ? 'Carregando agenda...' : 'Nenhum evento agendado para os próximos dias.'}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {eventos.map((ev) => (
                 <div
                   key={ev.id}
@@ -250,15 +412,19 @@ export default function DashboardPage() {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    padding: '12px',
-                    borderRadius: 'var(--raio-md)',
-                    backgroundColor: 'var(--bg-hover)',
+                    gap: '12px',
+                    padding: '13px 15px',
+                    borderRadius: '16px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 500, fontSize: '0.875rem' }}>{ev.nome}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)' }}>
-                      Local: {ev.descricao || 'A definir'}
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
+                      {ev.nome}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                      {ev.descricao || 'Local a combinar'}
                     </div>
                   </div>
                   <span className="badge badge-primary">
@@ -269,7 +435,6 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
-
       </div>
     </div>
   )

@@ -7,7 +7,11 @@ import styles from './layout.module.css'
 import { supabase } from '@/lib/supabase/client'
 import { useFamilia } from '@/lib/tenant/FamiliaContext'
 
-export function Header() {
+interface HeaderProps {
+  onToggleMobileMenu?: () => void
+}
+
+export function Header({ onToggleMobileMenu }: HeaderProps) {
   const router = useRouter()
   const { familia, usuarioAtual, atualizarNomeFamilia, entrarComCodigoConvite } = useFamilia()
   const [usuarioEmail, setUsuarioEmail] = useState<string | null>(null)
@@ -87,83 +91,132 @@ export function Header() {
     }
   }
 
+  const nomeExibicao =
+    usuarioAtual?.nome || (usuarioEmail ? usuarioEmail.split('@')[0] : '')
+  const inicialUsuario = nomeExibicao ? nomeExibicao.charAt(0).toUpperCase() : 'F'
+
   return (
     <>
       <header className={styles.header}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {onToggleMobileMenu && (
+            <button
+              type="button"
+              onClick={onToggleMobileMenu}
+              className={styles.mobileMenuBtn}
+              aria-label="Abrir menu"
+            >
+              ☰
+            </button>
+          )}
           <button
             type="button"
             onClick={abrirModalFamilia}
-            className="badge badge-primary"
             style={{
               cursor: 'pointer',
-              border: 'none',
+              border: '1px solid #a7f3d0',
+              backgroundColor: '#ecfdf5',
+              color: '#047857',
+              borderRadius: '9999px',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              padding: '6px 12px',
-              fontSize: '0.8rem',
+              gap: '7px',
+              padding: '7px 14px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              transition: 'all 0.16s ease',
             }}
-            title="Clique para gerenciar sua Família ou ver código de convite"
+            title="Toque para ver o código de convite ou alterar o nome da família"
           >
             <span>🏠 {familia.nome || 'Minha Família'}</span>
             {familia.codigo_convite && (
-              <span style={{ opacity: 0.85, fontWeight: 400 }}>
-                • Cód: {familia.codigo_convite}
+              <span
+                style={{
+                  fontWeight: 500,
+                  fontSize: '0.75rem',
+                  color: '#059669',
+                  backgroundColor: '#ffffff',
+                  padding: '1px 8px',
+                  borderRadius: '9999px',
+                  border: '1px solid #d1fae5',
+                }}
+              >
+                Convite: {familia.codigo_convite}
               </span>
             )}
           </button>
-          <span
-            className="badge"
-            style={{
-              backgroundColor: 'var(--bg-hover)',
-              color: 'var(--texto-secundario)',
-              fontSize: '0.72rem',
-            }}
-          >
-            Multi-Tenant • familialm
-          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <a
             href="/api/download/apk"
             download="familia-os.apk"
             className="btn btn-secondary"
             style={{
-              padding: '5px 10px',
-              fontSize: '0.75rem',
+              padding: '7px 13px',
+              fontSize: '0.78rem',
+              borderRadius: '9999px',
               textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
             }}
             title="Baixar a versão mais recente do aplicativo Android (.APK)"
           >
             <span>📲</span>
             <span>Baixar App (.APK)</span>
           </a>
+
           {usuarioEmail ? (
-            <>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-                  {usuarioAtual?.nome || usuarioEmail.split('@')[0]}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '9px',
+                  padding: '4px 10px 4px 5px',
+                  borderRadius: '9999px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                }}
+              >
+                <div
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '50%',
+                    backgroundColor: '#eef2ff',
+                    color: '#4338ca',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {inicialUsuario}
                 </div>
-                <div style={{ fontSize: '0.725rem', color: 'var(--texto-secundario)' }}>
-                  {usuarioEmail}
+                <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
+                    {nomeExibicao}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                    {usuarioEmail}
+                  </div>
                 </div>
               </div>
               <button
                 onClick={handleLogout}
                 className="btn btn-secondary"
-                style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                style={{ padding: '7px 12px', fontSize: '0.78rem', borderRadius: '9999px' }}
               >
                 Sair
               </button>
-            </>
+            </div>
           ) : (
-            <Link href="/login" className="btn btn-primary" style={{ padding: '6px 14px', fontSize: '0.8rem' }}>
-              Fazer Login
+            <Link
+              href="/login"
+              className="btn btn-emerald"
+              style={{ padding: '8px 16px', fontSize: '0.82rem', borderRadius: '9999px' }}
+            >
+              Entrar
             </Link>
           )}
         </div>
@@ -174,7 +227,8 @@ export function Header() {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0,0,0,0.6)',
+            backgroundColor: 'rgba(15, 23, 42, 0.35)',
+            backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -182,13 +236,32 @@ export function Header() {
             padding: '16px',
           }}
         >
-          <div className="card" style={{ width: '100%', maxWidth: '460px', backgroundColor: 'var(--bg-card)' }}>
+          <div
+            className="card"
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              backgroundColor: '#ffffff',
+              borderRadius: '24px',
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 700 }}>🏠 Espaço da Família (Multi-Tenant)</h2>
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
+                🏠 Espaço da Sua Família
+              </h2>
               <button
                 type="button"
                 onClick={() => setModalFamiliaAberto(false)}
-                style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: 'var(--texto-secundario)' }}
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  fontSize: '0.95rem',
+                  cursor: 'pointer',
+                  color: '#475569',
+                }}
               >
                 ✕
               </button>
@@ -197,9 +270,10 @@ export function Header() {
             {familia.codigo_convite && (
               <div
                 style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--raio-md)',
-                  backgroundColor: 'var(--cor-primaria-suave)',
+                  padding: '14px 16px',
+                  borderRadius: '18px',
+                  backgroundColor: '#ecfdf5',
+                  border: '1px solid #a7f3d0',
                   marginBottom: '18px',
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -207,14 +281,19 @@ export function Header() {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--texto-secundario)' }}>
-                    Código de Convite da sua Família
+                  <div style={{ fontSize: '0.76rem', color: '#047857', fontWeight: 600 }}>
+                    Código para convidar familiares
                   </div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--cor-primaria)', letterSpacing: '0.05em' }}>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#065f46', letterSpacing: '0.06em' }}>
                     {familia.codigo_convite}
                   </div>
                 </div>
-                <button type="button" onClick={copiarCodigo} className="btn btn-secondary" style={{ fontSize: '0.78rem', padding: '6px 12px' }}>
+                <button
+                  type="button"
+                  onClick={copiarCodigo}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '7px 13px', borderRadius: '9999px' }}
+                >
                   {copiado ? '✅ Copiado!' : '📋 Copiar'}
                 </button>
               </div>
@@ -222,21 +301,22 @@ export function Header() {
 
             <form onSubmit={handleSalvarNomeFamilia} style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Nome da Família / Casa</label>
+                <label className="form-label">Nome da Família ou Casa</label>
                 <input
                   type="text"
                   className="input"
+                  style={{ backgroundColor: '#f8fafc' }}
                   value={novoNomeFamilia}
                   onChange={(e) => setNovoNomeFamilia(e.target.value)}
                   required
                 />
               </div>
-              <button type="submit" className="btn btn-primary" disabled={salvando}>
-                {salvando ? 'Salvando...' : 'Atualizar Nome da Família'}
+              <button type="submit" className="btn btn-emerald" disabled={salvando}>
+                {salvando ? 'Salvando...' : 'Salvar Nome da Família'}
               </button>
             </form>
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--borda)', margin: '16px 0' }} />
+            <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '16px 0' }} />
 
             <form onSubmit={handleVincularConvite} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <label className="form-label" style={{ marginBottom: 0 }}>
@@ -246,12 +326,13 @@ export function Header() {
                 <input
                   type="text"
                   className="input"
+                  style={{ backgroundColor: '#f8fafc' }}
                   placeholder="Ex: MARTEL"
                   value={codigoConviteInput}
                   onChange={(e) => setCodigoConviteInput(e.target.value.toUpperCase())}
                 />
                 <button type="submit" className="btn btn-secondary" disabled={salvando || !codigoConviteInput.trim()}>
-                  Vincular
+                  Entrar
                 </button>
               </div>
             </form>

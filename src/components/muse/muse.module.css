@@ -281,20 +281,29 @@
 
 .previewStage {
   background: radial-gradient(
-    circle at 50% 38%,
-    var(--cor-primaria-suave) 0%,
-    var(--bg-card) 74%
+    circle at 50% 35%,
+    #ecfdf5 0%,
+    #ffffff 74%
   );
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-lg);
-  padding: 24px 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  padding: 26px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
   text-align: center;
   position: sticky;
-  top: 20px;
+  top: 84px;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+}
+
+.previewStagePessoal {
+  background: radial-gradient(
+    circle at 50% 35%,
+    #eef2ff 0%,
+    #ffffff 74%
+  );
 }
 
 .reactionBar {
@@ -305,32 +314,39 @@
 }
 
 .reactionChip {
-  padding: 6px 10px;
-  border-radius: var(--raio-full);
-  border: 1px solid var(--borda);
-  background-color: var(--bg-card);
-  color: var(--texto-secundario);
-  font-size: 0.75rem;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #475569;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transicao-rapida);
 }
 
 .reactionChip:hover {
-  border-color: var(--cor-primaria);
-  color: var(--texto-principal);
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
 .reactionChipActive {
-  background-color: var(--cor-primaria);
-  border-color: var(--cor-primaria);
+  background-color: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.reactionChipActivePessoal {
+  background-color: #4f46e5;
+  border-color: #4f46e5;
   color: #ffffff;
 }
 
 .speciesGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+  gap: 12px;
 }
 
 .optionCard {
@@ -339,25 +355,31 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 12px 10px;
-  border-radius: var(--raio-md);
-  border: 1.5px solid var(--borda);
-  background-color: var(--bg-card);
-  color: var(--texto-principal);
+  padding: 14px 10px;
+  border-radius: 18px;
+  border: 1.5px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #0f172a;
   cursor: pointer;
   transition: all var(--transicao-rapida);
   text-align: center;
 }
 
 .optionCard:hover {
-  background-color: var(--bg-hover);
-  border-color: var(--cor-primaria);
+  background-color: #f8fafc;
+  border-color: #94a3b8;
 }
 
 .optionCardActive {
-  background-color: var(--cor-primaria-suave);
-  border-color: var(--cor-primaria);
-  box-shadow: 0 0 0 1px var(--cor-primaria);
+  background-color: #ecfdf5;
+  border-color: #059669;
+  box-shadow: 0 0 0 1px #059669;
+}
+
+.optionCardActivePessoal {
+  background-color: #eef2ff;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 1px #4f46e5;
 }
 
 .pillGrid {
@@ -370,25 +392,34 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 13px;
-  border-radius: var(--raio-full);
-  border: 1px solid var(--borda);
-  background-color: var(--bg-card);
-  color: var(--texto-principal);
-  font-size: 0.8rem;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 0.81rem;
   font-weight: 500;
   cursor: pointer;
   transition: all var(--transicao-rapida);
 }
 
 .pillBtn:hover {
-  background-color: var(--bg-hover);
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
 }
 
 .pillBtnActive {
-  background-color: var(--cor-primaria);
-  border-color: var(--cor-primaria);
+  background-color: #059669;
+  border-color: #059669;
   color: #ffffff;
+  font-weight: 600;
+}
+
+.pillBtnActivePessoal {
+  background-color: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+  font-weight: 600;
 }
 
 .colorSwatchRow {
@@ -399,12 +430,12 @@
 }
 
 .colorSwatch {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: transform var(--transicao-rapida);
+  transition: transform var(--transicao-rapida), box-shadow var(--transicao-rapida);
 }
 
 .colorSwatch:hover {
@@ -412,19 +443,48 @@
 }
 
 .colorSwatchActive {
-  border-color: var(--texto-principal);
-  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--cor-primaria);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #0f172a;
 }
 
 /* ==========================================================================
-   Central Muse Soberano (/muse)
+   Central Ev (/muse) — Tema Claro Moderno & Acolhedor
    ========================================================================== */
+
+.musePageShell {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.heroCard {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  padding: 22px 26px;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.heroCardFamilia {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  border-color: #d1fae5;
+}
+
+.heroCardPessoal {
+  background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+  border-color: #e0e7ff;
+}
 
 .scopeToggleContainer {
   display: inline-flex;
-  background-color: var(--bg-hover);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-full);
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
   padding: 4px;
   gap: 4px;
 }
@@ -432,37 +492,51 @@
 .scopeToggleBtn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   padding: 9px 18px;
-  border-radius: var(--raio-full);
+  border-radius: 9999px;
   border: none;
   background: transparent;
-  color: var(--texto-secundario);
+  color: #475569;
   font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transicao-rapida);
 }
 
+.scopeToggleBtn:hover {
+  color: #0f172a;
+}
+
 .scopeToggleBtnActivePessoal {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background-color: #4f46e5;
   color: #ffffff;
-  box-shadow: var(--sombra-sm);
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+}
+
+.scopeToggleBtnActivePessoal:hover {
+  color: #ffffff;
 }
 
 .scopeToggleBtnActiveFamilia {
-  background: linear-gradient(135deg, #10b981, #0ea5e9);
+  background-color: #059669;
   color: #ffffff;
-  box-shadow: var(--sombra-sm);
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+}
+
+.scopeToggleBtnActiveFamilia:hover {
+  color: #ffffff;
 }
 
 .tabsBar {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 6px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--borda);
+  padding: 6px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .tabBtn {
@@ -470,10 +544,10 @@
   align-items: center;
   gap: 7px;
   padding: 10px 16px;
-  border-radius: var(--raio-md);
+  border-radius: 14px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--texto-secundario);
+  color: #475569;
   font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
@@ -482,14 +556,20 @@
 }
 
 .tabBtn:hover {
-  background-color: var(--bg-hover);
-  color: var(--texto-principal);
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
-.tabBtnActive {
-  background-color: var(--cor-primaria-suave);
-  border-color: var(--cor-primaria);
-  color: var(--cor-primaria);
+.tabBtnActiveFamilia {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.tabBtnActivePessoal {
+  background-color: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
 }
 
 .chatLayout {
@@ -507,56 +587,129 @@
 
 .mascotStageCard {
   background: radial-gradient(
-    circle at 50% 35%,
-    var(--cor-primaria-suave) 0%,
-    var(--bg-card) 75%
+    circle at 50% 32%,
+    #ecfdf5 0%,
+    #ffffff 72%
   );
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-lg);
-  padding: 22px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  padding: 24px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   text-align: center;
   gap: 14px;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+}
+
+.mascotStageCardPessoal {
+  background: radial-gradient(
+    circle at 50% 32%,
+    #eef2ff 0%,
+    #ffffff 72%
+  );
+}
+
+.chatMainCard {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  padding: 20px 22px;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  min-height: 540px;
 }
 
 .messagesBox {
-  height: 460px;
+  flex: 1;
+  min-height: 350px;
+  max-height: 450px;
   overflow-y: auto;
   padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  background-color: var(--bg-app);
-  border-radius: var(--raio-md);
-  border: 1px solid var(--borda);
+  gap: 12px;
+  background-color: #f8fafc;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
 }
 
 .msgBubble {
-  max-width: 84%;
+  max-width: 82%;
   padding: 12px 16px;
-  border-radius: var(--raio-lg);
-  font-size: 0.89rem;
+  border-radius: 20px;
+  font-size: 0.92rem;
   line-height: 1.52;
   word-break: break-word;
+  white-space: pre-wrap;
 }
 
-.msgUser {
+.msgUserFamilia {
   align-self: flex-end;
-  background: linear-gradient(135deg, var(--cor-primaria), #6366f1);
+  background-color: #059669;
   color: #ffffff;
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 6px;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.18);
+}
+
+.msgUserPessoal {
+  align-self: flex-end;
+  background-color: #4f46e5;
+  color: #ffffff;
+  border-bottom-right-radius: 6px;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.18);
 }
 
 .msgAssistant {
   align-self: flex-start;
-  background-color: var(--bg-card);
-  color: var(--texto-principal);
-  border: 1px solid var(--borda);
-  border-bottom-left-radius: 4px;
-  box-shadow: var(--sombra-sm);
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  border-bottom-left-radius: 6px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.quickChipsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.quickChipBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transicao-rapida);
+}
+
+.quickChipBtn:hover:not(:disabled) {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+  transform: translateY(-1px);
+}
+
+.quickChipBtnPessoal:hover:not(:disabled) {
+  background-color: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
+  transform: translateY(-1px);
+}
+
+.quickChipBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .securityChipsRow {
@@ -564,20 +717,17 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--borda);
+  padding-top: 6px;
+  border-top: 1px solid #f1f5f9;
 }
 
 .securityChip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--raio-full);
-  background-color: var(--bg-hover);
-  color: var(--texto-secundario);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #64748b;
 }
 
 .voicePulseBtn {

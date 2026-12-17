@@ -165,8 +165,8 @@ export function MuseAvatarCustomizer({
     window.speechSynthesis.cancel()
     const frase =
       escopo === 'pessoal'
-        ? `Olá${usuarioNome ? `, ${usuarioNome.split(' ')[0]}` : ''}! Eu sou ${nome}, seu Muse pessoal blindado!`
-        : `Olá família! Eu sou ${nome}, o guardião inteligente da nossa casa!`
+        ? `Olá${usuarioNome ? `, ${usuarioNome.split(' ')[0]}` : ''}! Eu sou ${nome}, sua assistente pessoal!`
+        : `Olá família! Eu sou ${nome}, a assistente da nossa casa!`
     const utter = new SpeechSynthesisUtterance(frase)
     utter.lang = 'pt-BR'
     utter.rate = 1.05
@@ -313,17 +313,23 @@ export function MuseAvatarCustomizer({
     }
   }
 
+  const isPessoal = escopo === 'pessoal'
+
   return (
     <form onSubmit={handleSalvar} className={styles.customizerGrid}>
       {/* Palco de Preview Ao Vivo */}
-      <div className={styles.previewStage}>
+      <div
+        className={`${styles.previewStage} ${
+          isPessoal ? styles.previewStagePessoal : ''
+        }`}
+      >
         <span
-          className={`badge ${escopo === 'pessoal' ? 'badge-primary' : 'badge-success'}`}
-          style={{ fontSize: '0.75rem', padding: '4px 12px' }}
+          className={`badge ${isPessoal ? 'badge-primary' : 'badge-success'}`}
+          style={{ fontSize: '0.75rem', padding: '5px 14px' }}
         >
-          {escopo === 'pessoal'
-            ? '👤 Customizando Ev Pessoal 🔒'
-            : '🏠 Customizando Ev da Casa (Família)'}
+          {isPessoal
+            ? '👤 Personalizando Ev Pessoal 🔒'
+            : '🏠 Personalizando Ev da Casa'}
         </span>
 
         <MuseAvatar
@@ -334,35 +340,41 @@ export function MuseAvatarCustomizer({
         />
 
         <div>
-          <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>
+          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
             {nome || 'Ev'}
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--texto-secundario)', marginTop: '2px' }}>
-            Clique abaixo para testar as reações vivas!
+          <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '3px' }}>
+            Toque abaixo para ver as reações!
           </div>
         </div>
 
         <div className={styles.reactionBar}>
           {(
             [
-              { id: 'idle', label: '😊 Calmo' },
+              { id: 'idle', label: '😊 Calma' },
               { id: 'listening', label: '🎙️ Ouvindo' },
-              { id: 'thinking', label: '🧠 Pensando' },
+              { id: 'thinking', label: '💭 Pensando' },
               { id: 'speaking', label: '🗣️ Falando' },
-              { id: 'celebrating', label: '🎉 Comemorando' },
+              { id: 'celebrating', label: '🎉 Feliz' },
             ] as { id: MuseAvatarState; label: string }[]
-          ).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setPreviewState(r.id)}
-              className={`${styles.reactionChip} ${
-                previewState === r.id ? styles.reactionChipActive : ''
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+          ).map((r) => {
+            const ativo = previewState === r.id
+            const activeClass = ativo
+              ? isPessoal
+                ? styles.reactionChipActivePessoal
+                : styles.reactionChipActive
+              : ''
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setPreviewState(r.id)}
+                className={`${styles.reactionChip} ${activeClass}`}
+              >
+                {r.label}
+              </button>
+            )
+          })}
         </div>
 
         <div style={{ display: 'flex', gap: '8px', width: '100%', flexWrap: 'wrap' }}>
@@ -370,15 +382,15 @@ export function MuseAvatarCustomizer({
             type="button"
             onClick={testarVozAoVivo}
             className="btn btn-secondary"
-            style={{ flex: 1, fontSize: '0.8rem' }}
+            style={{ flex: 1, fontSize: '0.82rem', borderRadius: '9999px' }}
           >
-            🔊 Testar Voz
+            🔊 Ouvir Voz
           </button>
           <button
             type="button"
             onClick={gerarAleatorioFofo}
             className="btn btn-secondary"
-            style={{ flex: 1, fontSize: '0.8rem' }}
+            style={{ flex: 1, fontSize: '0.82rem', borderRadius: '9999px' }}
           >
             🎲 Surpreenda-me
           </button>
@@ -387,17 +399,18 @@ export function MuseAvatarCustomizer({
 
       {/* Controles de Personalização */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-        {escopo === 'pessoal' && !usuarioId && (
+        {isPessoal && !usuarioId && (
           <div
             style={{
-              padding: '10px 14px',
-              borderRadius: 'var(--raio-md)',
-              backgroundColor: 'var(--cor-alerta-suave)',
-              color: 'var(--cor-alerta)',
-              fontSize: '0.82rem',
+              padding: '12px 16px',
+              borderRadius: '14px',
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fde68a',
+              color: '#b45309',
+              fontSize: '0.84rem',
             }}
           >
-            ⚠️ Seu perfil individual ainda não está vinculado em <code>usuarios</code>. As alterações serão aplicadas localmente e sincronizadas assim que seu membro estiver ativo.
+            💡 Entre com a sua conta da família para sincronizar a aparência pessoal em todos os seus aparelhos. Por enquanto, ficará salva neste navegador.
           </div>
         )}
 
@@ -411,11 +424,12 @@ export function MuseAvatarCustomizer({
         >
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">
-              {escopo === 'pessoal' ? 'Nome do seu Avatar Pessoal' : 'Nome do Avatar da Casa'}
+              {isPessoal ? 'Nome da sua Assistente Pessoal' : 'Nome da Assistente da Casa'}
             </label>
             <input
               type="text"
               className="input"
+              style={{ backgroundColor: '#f8fafc' }}
               maxLength={80}
               value={nome}
               onChange={(e) => setNome(e.target.value)}
@@ -425,9 +439,10 @@ export function MuseAvatarCustomizer({
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Voz Preferida (PT-BR)</label>
+            <label className="form-label">Voz Preferida</label>
             <select
               className="input"
+              style={{ backgroundColor: '#f8fafc' }}
               value={voz}
               onChange={(e) => setVoz(e.target.value)}
             >
@@ -444,11 +459,12 @@ export function MuseAvatarCustomizer({
             </select>
           </div>
 
-          {escopo === 'familia' && (
+          {!isPessoal && (
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Personalidade da Casa</label>
+              <label className="form-label">Jeito de Conversar</label>
               <select
                 className="input"
+                style={{ backgroundColor: '#f8fafc' }}
                 value={personalidade}
                 onChange={(e) => setPersonalidade(e.target.value)}
               >
@@ -465,17 +481,22 @@ export function MuseAvatarCustomizer({
         {/* 2. Seletor Visual das 6 Espécies Fofinhas */}
         <div>
           <label className="form-label" style={{ display: 'block', marginBottom: '10px' }}>
-            Espécie do Mascote (6 Espécies Vivas)
+            Escolha o Mascote
           </label>
           <div className={styles.speciesGrid}>
             {ESPECIES.map((esp) => {
               const ativo = config.especie === esp.id
+              const activeClass = ativo
+                ? isPessoal
+                  ? styles.optionCardActivePessoal
+                  : styles.optionCardActive
+                : ''
               return (
                 <button
                   key={esp.id}
                   type="button"
                   onClick={() => setConfig((prev) => ({ ...prev, especie: esp.id }))}
-                  className={`${styles.optionCard} ${ativo ? styles.optionCardActive : ''}`}
+                  className={`${styles.optionCard} ${activeClass}`}
                 >
                   <MuseAvatar
                     config={{ ...config, especie: esp.id }}
@@ -483,8 +504,10 @@ export function MuseAvatarCustomizer({
                     size={64}
                     escopo={escopo}
                   />
-                  <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>{esp.titulo}</span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--texto-secundario)' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.86rem', color: '#0f172a' }}>
+                    {esp.titulo}
+                  </span>
+                  <span style={{ fontSize: '0.72rem', color: '#475569' }}>
                     {esp.subtitulo}
                   </span>
                 </button>
@@ -529,11 +552,11 @@ export function MuseAvatarCustomizer({
                 style={{
                   width: '34px',
                   height: '34px',
-                  border: '1px solid var(--borda)',
-                  borderRadius: '8px',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
                   padding: '2px',
                   cursor: 'pointer',
-                  backgroundColor: 'var(--bg-card)',
+                  backgroundColor: '#ffffff',
                 }}
                 title="Escolher qualquer cor personalizada"
               />
@@ -542,7 +565,7 @@ export function MuseAvatarCustomizer({
 
           <div>
             <label className="form-label" style={{ display: 'block', marginBottom: '8px' }}>
-              Cor Secundária & Detalhes
+              Cor Secundária &amp; Detalhes
             </label>
             <div className={styles.colorSwatchRow}>
               {PALETA_CORES.map((cor) => (
@@ -568,11 +591,11 @@ export function MuseAvatarCustomizer({
                 style={{
                   width: '34px',
                   height: '34px',
-                  border: '1px solid var(--borda)',
-                  borderRadius: '8px',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
                   padding: '2px',
                   cursor: 'pointer',
-                  backgroundColor: 'var(--bg-card)',
+                  backgroundColor: '#ffffff',
                 }}
                 title="Escolher cor secundária personalizada"
               />
@@ -586,39 +609,51 @@ export function MuseAvatarCustomizer({
             Estilo dos Olhinhos
           </label>
           <div className={styles.pillGrid}>
-            {OLHOS_OPCOES.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => setConfig((prev) => ({ ...prev, olhos: op.id }))}
-                className={`${styles.pillBtn} ${
-                  config.olhos === op.id ? styles.pillBtnActive : ''
-                }`}
-              >
-                {op.rotulo}
-              </button>
-            ))}
+            {OLHOS_OPCOES.map((op) => {
+              const ativo = config.olhos === op.id
+              const activeClass = ativo
+                ? isPessoal
+                  ? styles.pillBtnActivePessoal
+                  : styles.pillBtnActive
+                : ''
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => setConfig((prev) => ({ ...prev, olhos: op.id }))}
+                  className={`${styles.pillBtn} ${activeClass}`}
+                >
+                  {op.rotulo}
+                </button>
+              )
+            })}
           </div>
         </div>
 
         {/* 5. Acessórios */}
         <div>
           <label className="form-label" style={{ display: 'block', marginBottom: '8px' }}>
-            Acessório Fofo
+            Acessório
           </label>
           <div className={styles.pillGrid}>
-            {ACESSORIOS_OPCOES.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => setConfig((prev) => ({ ...prev, acessorio: op.id }))}
-                className={`${styles.pillBtn} ${
-                  config.acessorio === op.id ? styles.pillBtnActive : ''
-                }`}
-              >
-                {op.rotulo}
-              </button>
-            ))}
+            {ACESSORIOS_OPCOES.map((op) => {
+              const ativo = config.acessorio === op.id
+              const activeClass = ativo
+                ? isPessoal
+                  ? styles.pillBtnActivePessoal
+                  : styles.pillBtnActive
+                : ''
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => setConfig((prev) => ({ ...prev, acessorio: op.id }))}
+                  className={`${styles.pillBtn} ${activeClass}`}
+                >
+                  {op.rotulo}
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -628,20 +663,26 @@ export function MuseAvatarCustomizer({
             Expressão Padrão
           </label>
           <div className={styles.pillGrid}>
-            {EXPRESSOES_OPCOES.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() =>
-                  setConfig((prev) => ({ ...prev, expressaoPadrao: op.id }))
-                }
-                className={`${styles.pillBtn} ${
-                  config.expressaoPadrao === op.id ? styles.pillBtnActive : ''
-                }`}
-              >
-                {op.rotulo}
-              </button>
-            ))}
+            {EXPRESSOES_OPCOES.map((op) => {
+              const ativo = config.expressaoPadrao === op.id
+              const activeClass = ativo
+                ? isPessoal
+                  ? styles.pillBtnActivePessoal
+                  : styles.pillBtnActive
+                : ''
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() =>
+                    setConfig((prev) => ({ ...prev, expressaoPadrao: op.id }))
+                  }
+                  className={`${styles.pillBtn} ${activeClass}`}
+                >
+                  {op.rotulo}
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -649,14 +690,11 @@ export function MuseAvatarCustomizer({
           <div
             style={{
               padding: '12px 16px',
-              borderRadius: 'var(--raio-md)',
-              backgroundColor: feedback.startsWith('❌')
-                ? 'var(--cor-perigo-suave)'
-                : 'var(--cor-sucesso-suave)',
-              color: feedback.startsWith('❌')
-                ? 'var(--cor-perigo)'
-                : 'var(--cor-sucesso)',
-              fontSize: '0.85rem',
+              borderRadius: '14px',
+              backgroundColor: feedback.startsWith('❌') ? '#fef2f2' : '#ecfdf5',
+              border: `1px solid ${feedback.startsWith('❌') ? '#fecaca' : '#a7f3d0'}`,
+              color: feedback.startsWith('❌') ? '#b91c1c' : '#047857',
+              fontSize: '0.86rem',
               fontWeight: 600,
             }}
           >
@@ -665,12 +703,17 @@ export function MuseAvatarCustomizer({
         )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '6px' }}>
-          <button type="submit" className="btn btn-primary" disabled={salvando}>
+          <button
+            type="submit"
+            className={`btn ${isPessoal ? 'btn-primary' : 'btn-emerald'}`}
+            style={{ borderRadius: '9999px', padding: '11px 24px' }}
+            disabled={salvando}
+          >
             {salvando
-              ? 'Salvando Mascote...'
-              : escopo === 'pessoal'
-              ? '💾 Salvar Ev Pessoal'
-              : '💾 Salvar Ev da Casa'}
+              ? 'Salvando...'
+              : isPessoal
+              ? '💾 Salvar Aparência Pessoal'
+              : '💾 Salvar Aparência da Casa'}
           </button>
         </div>
       </div>

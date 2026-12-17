@@ -1,6 +1,5 @@
 'use client'
 
-import type { CSSProperties } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import styles from './layout.module.css'
@@ -11,125 +10,140 @@ interface ItemNavegacao {
   icone: string
   destaque?: boolean
   selo?: string
+  corAtiva?: 'emerald' | 'blue'
 }
 
 const ITENS_MENU: ItemNavegacao[] = [
-  { rotulo: 'Painel Geral', caminho: '/', icone: '📊' },
-  { rotulo: 'Ev • Agente IA', caminho: '/muse', icone: '✨', destaque: true, selo: 'E2EE' },
-  { rotulo: 'Finanças', caminho: '/financas', icone: '💰' },
-  { rotulo: 'Rotinas & Gamificação', caminho: '/rotinas', icone: '⭐' },
-  { rotulo: 'Membros da Família', caminho: '/usuarios', icone: '👥' },
-  { rotulo: 'Eventos', caminho: '/eventos', icone: '🎉' },
-  { rotulo: 'Contatos & Apoio', caminho: '/contatos', icone: '📞' },
-  { rotulo: 'Saúde & Bem-Estar', caminho: '/saude', icone: '🩺' },
-  { rotulo: 'Inventário & Casa', caminho: '/inventario', icone: '📦' },
-  { rotulo: 'Cofre de Senhas', caminho: '/cofre', icone: '🔐' },
-  { rotulo: 'Mural de Conquistas', caminho: '/mural', icone: '🖼️' },
-  { rotulo: 'Compras & Recibos', caminho: '/compras', icone: '🛒' },
-  { rotulo: 'Automação (IoT)', caminho: '/automacao', icone: '📹' },
+  { rotulo: 'Início da Casa', caminho: '/', icone: '🏡', corAtiva: 'emerald' },
+  { rotulo: 'Conversar com a Ev', caminho: '/muse', icone: '✨', destaque: true, selo: 'IA', corAtiva: 'emerald' },
+  { rotulo: 'Casa Inteligente', caminho: '/automacao', icone: '💡', corAtiva: 'emerald' },
+  { rotulo: 'Finanças', caminho: '/financas', icone: '💰', corAtiva: 'blue' },
+  { rotulo: 'Compras & Lista', caminho: '/compras', icone: '🛒', corAtiva: 'emerald' },
+  { rotulo: 'Rotinas & Moedas', caminho: '/rotinas', icone: '⭐', corAtiva: 'blue' },
+  { rotulo: 'Agenda & Eventos', caminho: '/eventos', icone: '📅', corAtiva: 'blue' },
+  { rotulo: 'Membros da Família', caminho: '/usuarios', icone: '👨‍👩‍👧‍👦', corAtiva: 'blue' },
+  { rotulo: 'Saúde & Cuidados', caminho: '/saude', icone: '🩺', corAtiva: 'emerald' },
+  { rotulo: 'Itens da Casa', caminho: '/inventario', icone: '📦', corAtiva: 'blue' },
+  { rotulo: 'Contatos Úteis', caminho: '/contatos', icone: '📞', corAtiva: 'blue' },
+  { rotulo: 'Cofre da Família', caminho: '/cofre', icone: '🔐', corAtiva: 'blue' },
+  { rotulo: 'Mural de Fotos', caminho: '/mural', icone: '🖼️', corAtiva: 'blue' },
 ]
 
-export function Sidebar() {
+interface SidebarProps {
+  mobileOpen?: boolean
+  onCloseMobile?: () => void
+}
+
+export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const pathname = usePathname()
 
   return (
-    <aside className={styles.sidebar}>
-      <div className={styles.logoArea}>
-        <div className={styles.logoIcon}>F</div>
-        <div>
-          <div className={styles.logoTitle}>Familia OS</div>
-          <div className={styles.logoSubtitle}>Gestão Familiar Integrada</div>
+    <>
+      {mobileOpen && (
+        <div
+          className={styles.sidebarBackdrop}
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`${styles.sidebar} ${mobileOpen ? styles.sidebarOpen : ''}`}>
+        <div className={styles.logoArea}>
+          <div className={styles.logoIcon}>F</div>
+          <div>
+            <div className={styles.logoTitle}>Familia OS</div>
+            <div className={styles.logoSubtitle}>Nossa casa em harmonia</div>
+          </div>
         </div>
-      </div>
 
-      <nav className={styles.nav}>
-        {ITENS_MENU.map((item) => {
-          const ativo = pathname === item.caminho
-          const estiloDestaque: CSSProperties | undefined = item.destaque
-            ? {
-                border: ativo
-                  ? '1px solid var(--cor-primaria)'
-                  : '1px solid rgba(99, 102, 241, 0.35)',
-                background: ativo
-                  ? 'linear-gradient(135deg, var(--cor-primaria), #6366f1)'
-                  : 'linear-gradient(135deg, var(--cor-primaria-suave), transparent)',
-                color: ativo ? '#ffffff' : 'var(--cor-primaria)',
-                fontWeight: 700,
-              }
-            : undefined
-          return (
-            <Link
-              key={item.caminho}
-              href={item.caminho}
-              className={`${styles.navItem} ${ativo ? styles.navItemActive : ''}`}
-              style={estiloDestaque}
-            >
-              <span>{item.icone}</span>
-              <span style={{ flex: 1 }}>{item.rotulo}</span>
-              {item.selo && (
-                <span
-                  style={{
-                    fontSize: '0.62rem',
-                    fontWeight: 700,
-                    padding: '1px 6px',
-                    borderRadius: 'var(--raio-full)',
-                    backgroundColor: ativo ? 'rgba(255,255,255,0.22)' : 'var(--cor-primaria)',
-                    color: '#ffffff',
-                  }}
-                >
-                  {item.selo}
-                </span>
-              )}
-            </Link>
-          )
-        })}
-      </nav>
+        <nav className={styles.nav}>
+          {ITENS_MENU.map((item) => {
+            const ativo = pathname === item.caminho
+            const activeClass = ativo
+              ? item.corAtiva === 'emerald'
+                ? styles.navItemActiveEmerald
+                : styles.navItemActiveBlue
+              : item.destaque
+              ? styles.navItemEvIdle
+              : ''
 
-      <div
-        style={{
-          marginTop: '16px',
-          padding: '12px',
-          borderRadius: 'var(--raio-md)',
-          backgroundColor: 'var(--bg-hover)',
-          border: '1px solid var(--borda)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--texto-principal)' }}>
-            📱 App Android
-          </span>
-          <span
-            className="badge badge-primary"
-            style={{ fontSize: '0.65rem', padding: '2px 6px' }}
-          >
-            v2.0 APK
-          </span>
-        </div>
-        <span style={{ fontSize: '0.72rem', color: 'var(--texto-secundario)', lineHeight: 1.35 }}>
-          Instale o aplicativo nativo sincronizado com a sua família.
-        </span>
-        <a
-          href="/api/download/apk"
-          download="familia-os.apk"
-          className="btn btn-primary"
+            return (
+              <Link
+                key={item.caminho}
+                href={item.caminho}
+                onClick={onCloseMobile}
+                className={`${styles.navItem} ${activeClass}`}
+              >
+                <span style={{ fontSize: '1.05rem', lineHeight: 1 }}>{item.icone}</span>
+                <span style={{ flex: 1 }}>{item.rotulo}</span>
+                {item.selo && (
+                  <span
+                    style={{
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '9999px',
+                      backgroundColor: ativo ? '#059669' : '#d1fae5',
+                      color: ativo ? '#ffffff' : '#047857',
+                    }}
+                  >
+                    {item.selo}
+                  </span>
+                )}
+              </Link>
+            )
+          })}
+        </nav>
+
+        <div
           style={{
-            width: '100%',
-            padding: '8px 10px',
-            fontSize: '0.78rem',
-            textAlign: 'center',
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
+            marginTop: '18px',
+            padding: '14px',
+            borderRadius: '18px',
+            background: 'linear-gradient(135deg, #f8fafc 0%, #ecfdf5 100%)',
+            border: '1px solid #d1fae5',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
           }}
         >
-          <span>⬇️ Baixar App (.APK)</span>
-        </a>
-      </div>
-    </aside>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
+              📱 App no Celular
+            </span>
+            <span
+              style={{
+                fontSize: '0.66rem',
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: '9999px',
+                backgroundColor: '#ffffff',
+                color: '#047857',
+                border: '1px solid #a7f3d0',
+              }}
+            >
+              Android
+            </span>
+          </div>
+          <span style={{ fontSize: '0.75rem', color: '#475569', lineHeight: 1.4 }}>
+            Tenha a Ev e toda a organização da casa sempre no bolso.
+          </span>
+          <a
+            href="/api/download/apk"
+            download="familia-os.apk"
+            className="btn btn-emerald"
+            style={{
+              width: '100%',
+              padding: '9px 12px',
+              fontSize: '0.8rem',
+              borderRadius: '12px',
+              textAlign: 'center',
+              textDecoration: 'none',
+            }}
+          >
+            <span>📲 Baixar App (.APK)</span>
+          </a>
+        </div>
+      </aside>
+    </>
   )
 }

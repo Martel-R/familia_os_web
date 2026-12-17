@@ -1,48 +1,104 @@
 .container {
   display: flex;
   min-height: 100vh;
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
 .sidebar {
-  width: 260px;
-  background-color: var(--bg-card);
-  border-right: 1px solid var(--borda);
+  width: 268px;
+  background-color: #ffffff;
+  border-right: 1px solid rgba(226, 232, 240, 0.8);
   display: flex;
   flex-direction: column;
-  padding: 24px 16px;
+  padding: 22px 16px;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 50;
+}
+
+.sidebarBackdrop {
+  display: none;
+}
+
+.mobileMenuBtn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.12);
+  }
+
+  .sidebarOpen {
+    transform: translateX(0);
+  }
+
+  .sidebarBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.28);
+    backdrop-filter: blur(2px);
+    z-index: 45;
+  }
+
+  .mobileMenuBtn {
+    display: inline-flex;
+  }
 }
 
 .logoArea {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 32px;
-  padding: 0 8px;
+  margin-bottom: 24px;
+  padding: 2px 8px;
 }
 
 .logoIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--raio-md);
-  background: linear-gradient(135deg, var(--cor-primaria), #818cf8);
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #059669, #10b981);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
-  font-weight: 700;
-  font-size: 1.25rem;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.2rem;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.22);
 }
 
 .logoTitle {
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 800;
+  color: #0f172a;
   letter-spacing: -0.025em;
 }
 
 .logoSubtitle {
   font-size: 0.75rem;
-  color: var(--texto-secundario);
+  color: #64748b;
 }
 
 .nav {
@@ -55,47 +111,96 @@
 .navItem {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--raio-md);
+  gap: 11px;
+  padding: 10px 13px;
+  border-radius: 14px;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--texto-secundario);
+  color: #475569;
+  border: 1px solid transparent;
   transition: all var(--transicao-rapida);
 }
 
 .navItem:hover {
-  background-color: var(--bg-hover);
-  color: var(--texto-principal);
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
-.navItemActive {
-  background-color: var(--cor-primaria-suave);
-  color: var(--cor-primaria);
+.navItemActiveEmerald {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
   font-weight: 600;
+}
+
+.navItemActiveEmerald:hover {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.navItemActiveBlue {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.navItemActiveBlue:hover {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.navItemEvIdle {
+  background-color: #f0fdf4;
+  border-color: #d1fae5;
+  color: #047857;
+  font-weight: 600;
+}
+
+.navItemEvIdle:hover {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
 }
 
 .mainArea {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  background-color: #f8fafc;
 }
 
 .header {
-  height: 64px;
-  border-bottom: 1px solid var(--borda);
-  background-color: var(--bg-card);
+  height: 68px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  background-color: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 32px;
+  padding: 0 28px;
+  gap: 12px;
 }
 
 .conteudo {
   flex: 1;
-  padding: 32px;
+  padding: 28px 32px 40px;
   max-width: 1280px;
   width: 100%;
   margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .header {
+    padding: 0 16px;
+  }
+
+  .conteudo {
+    padding: 20px 16px 32px;
+  }
 }

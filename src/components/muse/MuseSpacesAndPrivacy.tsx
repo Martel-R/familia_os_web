@@ -69,7 +69,7 @@ export function MuseSpacesPanel({
     e.preventDefault()
     if (!prompt.trim() || criando) return
     if (usarE2EE && !isUnlocked) {
-      alert('Desbloqueie a Chave Mestra Zero-Knowledge na aba Privacidade ou Cofre antes de criar um Espaço E2EE.')
+      alert('Ative ou abra a Senha de Proteção da Família na aba Privacidade ou no Cofre antes de criar um projeto com senha extra.')
       return
     }
     setCriando(true)
@@ -136,52 +136,78 @@ export function MuseSpacesPanel({
   }
 
   const excluirEspaco = async (id: string) => {
-    if (!confirm('Deseja excluir este Espaço Muse?')) return
+    if (!confirm('Deseja excluir este projeto?')) return
     await fetch(`/api/muse/spaces/${id}?familia_id=${familiaId}`, { method: 'DELETE' })
     await onReload()
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <form onSubmit={handleCriarEspaco} className="card" style={{ borderLeft: '4px solid var(--cor-primaria)' }}>
-        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '6px' }}>
-          ✨ Criar Novo Espaço Sob Medida ({escopo === 'pessoal' ? 'Privado Pessoal 🔒' : 'Compartilhado Família 🏠'})
+      <form
+        onSubmit={handleCriarEspaco}
+        className="card"
+        style={{
+          background:
+            escopo === 'pessoal'
+              ? 'linear-gradient(135deg, #ffffff 0%, #eef2ff 100%)'
+              : 'linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%)',
+          borderColor: escopo === 'pessoal' ? '#c7d2fe' : '#a7f3d0',
+        }}
+      >
+        <h3 style={{ fontSize: '1.12rem', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
+          ✨ Criar Novo Projeto ou Plano ({escopo === 'pessoal' ? 'Só para você 🔒' : 'Família & Casa 🏠'})
         </h3>
-        <p style={{ fontSize: '0.82rem', color: 'var(--texto-secundario)', marginBottom: '12px' }}>
-          Descreva uma ideia em 1 frase (ex: &quot;Viagem de férias em janeiro orçamento R$ 4.000&quot;, &quot;Presente surpresa aniversário&quot;, &quot;Reforma da varanda&quot;).
+        <p style={{ fontSize: '0.88rem', color: '#475569', marginBottom: '14px' }}>
+          Conte sua ideia em uma frase simples (ex: &quot;Viagem de férias em janeiro com orçamento de R$ 4.000&quot;, &quot;Festa de aniversário&quot; ou &quot;Organizar reforma da varanda&quot;).
         </p>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
           <input
             type="text"
             className="input"
-            style={{ flex: 1, minWidth: '240px' }}
-            placeholder="Descreva seu projeto ou meta..."
+            style={{ flex: 1, minWidth: '240px', backgroundColor: '#ffffff' }}
+            placeholder="Qual plano ou projeto vamos organizar?"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             required
           />
-          <button type="submit" className="btn btn-primary" disabled={criando}>
-            {criando ? 'Montando Espaço...' : '✨ Gerar Espaço'}
+          <button
+            type="submit"
+            className={`btn ${escopo === 'pessoal' ? 'btn-primary' : 'btn-emerald'}`}
+            disabled={criando}
+          >
+            {criando ? 'Montando...' : '✨ Criar Projeto'}
           </button>
         </div>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', cursor: 'pointer' }}>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '0.84rem',
+            color: '#475569',
+            cursor: 'pointer',
+          }}
+        >
           <input
             type="checkbox"
             checked={usarE2EE}
             onChange={(e) => setUsarE2EE(e.target.checked)}
           />
           <span>
-            🔒 <strong>Criptografar com Chave Zero-Knowledge E2EE (AES-256-GCM)</strong> — Nem o servidor nem o banco conseguem ler o conteúdo deste Espaço
+            🔒 <strong>Proteger com a senha extra do Cofre</strong> — Só pode ser lido quando o cofre estiver aberto neste aparelho
           </span>
         </label>
       </form>
 
       {espacos.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', color: 'var(--texto-secundario)', padding: '32px' }}>
-          Nenhum Espaço criado neste modo ainda. Descreva uma ideia acima para o Muse montar!
+        <div
+          className="card"
+          style={{ textAlign: 'center', color: '#475569', padding: '36px 24px' }}
+        >
+          Ainda não há projetos por aqui. Escreva uma ideia acima para a Ev montar uma lista prática para você!
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px' }}>
           {espacos.map((sp) => {
             const data = decryptedMap[sp.id]
             const bloqueado = sp.criptografado_e2ee && !data
@@ -189,20 +215,23 @@ export function MuseSpacesPanel({
               <div
                 key={sp.id}
                 className="card"
-                style={{ borderTop: `4px solid ${sp.cor_tema || '#10b981'}` }}
+                style={{ borderTop: `4px solid ${sp.cor_tema || '#059669'}` }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                   <div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
                       {sp.icone} {sp.titulo}
                     </div>
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
-                      <span className="badge badge-primary" style={{ fontSize: '0.68rem' }}>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                      <span
+                        className={`badge ${sp.escopo === 'pessoal' ? 'badge-primary' : 'badge-success'}`}
+                        style={{ fontSize: '0.7rem' }}
+                      >
                         {sp.escopo === 'pessoal' ? '👤 Pessoal' : '🏠 Família'}
                       </span>
                       {sp.criptografado_e2ee && (
-                        <span className="badge badge-success" style={{ fontSize: '0.68rem' }}>
-                          🔒 E2EE Zero-Knowledge
+                        <span className="badge badge-success" style={{ fontSize: '0.7rem' }}>
+                          🔒 Protegido com senha
                         </span>
                       )}
                     </div>
@@ -210,36 +239,70 @@ export function MuseSpacesPanel({
                   <button
                     type="button"
                     onClick={() => excluirEspaco(sp.id)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer' }}
-                    title="Excluir Espaço"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: '4px',
+                      opacity: 0.7,
+                    }}
+                    title="Excluir Projeto"
                   >
                     🗑️
                   </button>
                 </div>
 
                 {bloqueado ? (
-                  <div style={{ padding: '16px', borderRadius: 'var(--raio-md)', backgroundColor: 'var(--bg-hover)', fontSize: '0.82rem' }}>
-                    🔒 Conteúdo blindado com AES-256-GCM (`enc:v1:`). Desbloqueie sua Chave Mestra na aba <strong>Privacidade</strong> ou <strong>Cofre</strong> para visualizar.
+                  <div
+                    style={{
+                      padding: '16px',
+                      borderRadius: '14px',
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      color: '#475569',
+                      fontSize: '0.84rem',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    🔒 Este projeto está protegido com senha. Abra o seu cofre na aba <strong>Privacidade &amp; Memórias</strong> ou em <strong>Cofre de Senhas</strong> para visualizar.
                   </div>
                 ) : data ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {data.orcamento_meta > 0 && (
-                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--cor-sucesso)' }}>
-                        💰 Meta de Orçamento: R$ {data.orcamento_meta.toFixed(2)}
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          alignSelf: 'flex-start',
+                          padding: '5px 12px',
+                          borderRadius: '9999px',
+                          backgroundColor: '#ecfdf5',
+                          border: '1px solid #a7f3d0',
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          color: '#047857',
+                        }}
+                      >
+                        💰 Meta prevista: R$ {data.orcamento_meta.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </div>
                     )}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {data.checklist.map((item) => (
                         <label
                           key={item.id}
                           style={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '8px',
-                            fontSize: '0.84rem',
+                            gap: '10px',
+                            padding: '8px 10px',
+                            borderRadius: '12px',
+                            backgroundColor: item.concluido ? '#f8fafc' : '#ffffff',
+                            border: '1px solid #f1f5f9',
+                            fontSize: '0.86rem',
+                            color: item.concluido ? '#64748b' : '#0f172a',
                             cursor: 'pointer',
                             textDecoration: item.concluido ? 'line-through' : 'none',
-                            opacity: item.concluido ? 0.65 : 1,
                           }}
                         >
                           <input
@@ -252,7 +315,16 @@ export function MuseSpacesPanel({
                       ))}
                     </div>
                     {data.notas && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--texto-secundario)', padding: '8px', backgroundColor: 'var(--bg-hover)', borderRadius: 'var(--raio-sm)' }}>
+                      <div
+                        style={{
+                          fontSize: '0.8rem',
+                          color: '#475569',
+                          padding: '10px 12px',
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '12px',
+                        }}
+                      >
                         {data.notas}
                       </div>
                     )}
@@ -275,6 +347,7 @@ interface PrivacyPanelProps {
   memorias: MuseMemoria[]
   auditoria: MuseAuditVerification | null
   onReload: () => Promise<void>
+  onClearLocalHistory?: () => void
 }
 
 export function MusePrivacyPanel({
@@ -285,6 +358,7 @@ export function MusePrivacyPanel({
   memorias,
   auditoria,
   onReload,
+  onClearLocalHistory,
 }: PrivacyPanelProps) {
   const { status, isConfigured, isUnlocked, setupVault, unlockVault, lockVault } = useVault()
   const [passphrase, setPassphrase] = useState('')
@@ -349,10 +423,10 @@ export function MusePrivacyPanel({
   }
 
   const executarCryptoShredding = async () => {
-    const rotulo = escopo === 'pessoal' ? 'SEU MUSE PESSOAL' : 'MUSE DA FAMÍLIA'
+    const rotulo = escopo === 'pessoal' ? 'seu espaço pessoal' : 'a Ev da casa'
     if (
       !confirm(
-        `⚠️ AUTODESTRUIÇÃO CRIPTOGRÁFICA (${rotulo}): Isso irá rotacionar a chave do enclave e destruir permanentemente todas as memórias e conversas deste escopo (irrecuperável até em backups). Confirmar?`
+        `Deseja apagar permanentemente todas as lembranças e conversas salvas em ${rotulo}? Essa ação não pode ser desfeita.`
       )
     ) {
       return
@@ -368,7 +442,8 @@ export function MusePrivacyPanel({
     })
     if (res.ok) {
       const data = await res.json()
-      setComprovanteShred(data.comprovante_sha256 || null)
+      setComprovanteShred(data.comprovante_sha256 || 'concluido')
+      onClearLocalHistory?.()
       await onReload()
     }
   }
@@ -381,19 +456,19 @@ export function MusePrivacyPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Camada 1: Chave Mestra Zero-Knowledge */}
-      <div className="card" style={{ borderLeft: '4px solid #6366f1' }}>
-        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '6px' }}>
-          🔐 Camada 1 — Chave Mestra Zero-Knowledge da Família (PBKDF2-310k + AES-256-GCM)
+      {/* 1. Senha de Proteção Extra */}
+      <div className="card">
+        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
+          🔐 Senha de Proteção do Cofre Familiar
         </h3>
-        <p style={{ fontSize: '0.82rem', color: 'var(--texto-secundario)', marginBottom: '12px' }}>
-          Protege o Cofre, Wi-Fi e Espaços E2EE localmente no dispositivo. A senha mestra nunca é enviada ao servidor nem à IA.
+        <p style={{ fontSize: '0.88rem', color: '#475569', marginBottom: '14px' }}>
+          Protege senhas, Wi-Fi e projetos particulares diretamente no seu aparelho. Essa senha fica só com vocês.
         </p>
         {isUnlocked ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-            <span className="badge badge-success">🔓 Chave Zero-Knowledge Ativa na Memória desta Aba</span>
+            <span className="badge badge-success">🔓 Cofre aberto nesta sessão</span>
             <button type="button" className="btn btn-secondary" onClick={lockVault}>
-              🔒 Trancar Chave Agora
+              🔒 Fechar Cofre Agora
             </button>
           </div>
         ) : (
@@ -401,97 +476,124 @@ export function MusePrivacyPanel({
             <input
               type="password"
               className="input"
-              style={{ flex: 1, minWidth: '220px' }}
+              style={{ flex: 1, minWidth: '220px', backgroundColor: '#f8fafc' }}
               placeholder={
                 status === 'unconfigured'
-                  ? 'Crie a Frase/Senha Mestra Criptográfica da Família...'
-                  : 'Digite a Frase/Senha Mestra para desbloquear...'
+                  ? 'Crie uma senha para proteger o cofre da família...'
+                  : 'Digite a senha do cofre para abrir...'
               }
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
             />
             <button type="submit" className="btn btn-primary">
-              {status === 'unconfigured' ? '🛡️ Ativar Criptografia E2EE' : '🔓 Desbloquear'}
+              {status === 'unconfigured' ? '✨ Criar Senha do Cofre' : '🔓 Abrir Cofre'}
             </button>
           </form>
         )}
       </div>
 
-      {/* Camada 2: Motor IA Soberana & Guardrails */}
-      <form onSubmit={salvarPoliticas} className="card" style={{ borderLeft: '4px solid #10b981' }}>
-        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '10px' }}>
-          🧠 Camada 2 — Enclave do Agente, Motor de IA Soberana & Guardrails
+      {/* 2. Cuidados e Preferências da Ev */}
+      <form onSubmit={salvarPoliticas} className="card">
+        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginBottom: '12px' }}>
+          ⚙️ Como a Ev Cuida dos Dados da Família
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginBottom: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
           <div>
-            <label className="form-label">Motor de Inteligência Artificial</label>
+            <label className="form-label" style={{ display: 'block', marginBottom: '6px' }}>
+              Modo de Resposta da Ev
+            </label>
             <select
               className="input"
+              style={{ backgroundColor: '#f8fafc' }}
               value={modoIa}
               onChange={(e) => setModoIa(e.target.value as MuseFullConfig['modo_ia_soberana'])}
             >
-              <option value="local_ollama">🏠 100% Soberano Local (RTX 5060 Ollama qwen3:8b — Zero Nuvem)</option>
-              <option value="hibrido_blindado">🛡️ Híbrido Blindado (PII Shield Anti-CPF/Cartão + Fallback Local)</option>
+              <option value="hibrido_blindado">✨ Inteligente &amp; Protegido (Recomendado)</option>
+              <option value="local_ollama">🏠 Somente Servidor de Casa (Sem internet externa)</option>
             </select>
           </div>
           <div>
-            <label className="form-label">Teto p/ Alerta Alto de Aprovação (R$)</label>
+            <label className="form-label" style={{ display: 'block', marginBottom: '6px' }}>
+              Avisar antes de gastos acima de (R$)
+            </label>
             <input
               type="number"
               className="input"
+              style={{ backgroundColor: '#f8fafc' }}
               value={limiteFin}
               onChange={(e) => setLimiteFin(e.target.value)}
             />
           </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px', fontSize: '0.85rem' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px', fontSize: '0.88rem', color: '#334155' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
             <input type="checkbox" checked={mascararPii} onChange={(e) => setMascararPii(e.target.checked)} />
-            <span>🕵️ Mascarar automaticamente CPFs, Cartões, PIX e Senhas antes de consultas externas (PII Shield)</span>
+            <span>🛡️ Ocultar documentos, cartões, chaves PIX e senhas automaticamente</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
             <input type="checkbox" checked={exigirAprov} onChange={(e) => setExigirAprov(e.target.checked)} />
-            <span>✅ Exigir aprovação humana antes de lançamentos financeiros (Filhos sempre exigem aprovação dos Pais)</span>
+            <span>✅ Pedir minha confirmação antes de lançar despesas (pedidos de filhos sempre pedem confirmação)</span>
           </label>
         </div>
-        <button type="submit" className="btn btn-primary" disabled={salvandoPol}>
-          {salvandoPol ? 'Salvando...' : '💾 Salvar Políticas de Privacidade'}
+        <button type="submit" className="btn btn-emerald" disabled={salvandoPol}>
+          {salvandoPol ? 'Salvando...' : '💾 Salvar Preferências'}
         </button>
       </form>
 
-      {/* Memórias & Crypto-Shredding */}
+      {/* 3. Memórias da Ev */}
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
           <div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-              🧠 Memórias Criptografadas ({escopo === 'pessoal' ? '👤 Ev Pessoal' : '🏠 Ev da Casa'})
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+              💭 Lembranças da Ev ({escopo === 'pessoal' ? '👤 Pessoal' : '🏠 Casa & Família'})
             </h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--texto-secundario)' }}>
-              Ao contrário do Muse da Meta, aqui você vê tudo o que o agente sabe e apaga fisicamente com prova SHA-256.
+            <p style={{ fontSize: '0.85rem', color: '#475569', marginTop: '2px' }}>
+              Você tem controle total sobre o que a Ev lembra e pode apagar qualquer item quando quiser.
             </p>
           </div>
           <button
             type="button"
             onClick={executarCryptoShredding}
-            className="btn"
-            style={{ backgroundColor: 'var(--cor-perigo)', color: '#fff', fontSize: '0.8rem' }}
+            className="btn btn-danger"
+            style={{ fontSize: '0.82rem' }}
           >
-            🔥 Autodestruição Criptográfica ({escopo === 'pessoal' ? 'Pessoal' : 'Família'})
+            🗑️ Apagar Todas as Lembranças ({escopo === 'pessoal' ? 'Pessoal' : 'Família'})
           </button>
         </div>
 
         {comprovanteShred && (
-          <div style={{ padding: '10px 14px', marginBottom: '12px', borderRadius: 'var(--raio-md)', backgroundColor: 'var(--cor-sucesso-suave)', fontSize: '0.78rem', fontFamily: 'monospace', wordBreak: 'break-all' }}>
-            ✅ Crypto-Shredding concluído! Comprovante SHA-256: {comprovanteShred}
+          <div
+            style={{
+              padding: '12px 16px',
+              marginBottom: '14px',
+              borderRadius: '14px',
+              backgroundColor: '#ecfdf5',
+              border: '1px solid #a7f3d0',
+              color: '#047857',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+            }}
+          >
+            ✅ Pronto! Todas as lembranças e conversas deste espaço foram apagadas com segurança.
           </div>
         )}
 
         {memorias.length === 0 ? (
-          <div style={{ fontSize: '0.84rem', color: 'var(--texto-secundario)', padding: '12px 0' }}>
-            Nenhuma memória armazenada neste escopo.
+          <div
+            style={{
+              fontSize: '0.88rem',
+              color: '#475569',
+              padding: '24px 16px',
+              textAlign: 'center',
+              backgroundColor: '#f8fafc',
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+            }}
+          >
+            Nenhuma lembrança guardada neste espaço ainda.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {memorias.map((m) => (
               <div
                 key={m.id}
@@ -499,14 +601,18 @@ export function MusePrivacyPanel({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  padding: '10px 12px',
-                  borderRadius: 'var(--raio-md)',
-                  backgroundColor: 'var(--bg-hover)',
-                  gap: '10px',
+                  padding: '12px 14px',
+                  borderRadius: '14px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  gap: '12px',
                 }}
               >
-                <div style={{ fontSize: '0.85rem' }}>
-                  <span className="badge badge-primary" style={{ marginRight: '8px', fontSize: '0.68rem' }}>
+                <div style={{ fontSize: '0.88rem', color: '#0f172a' }}>
+                  <span
+                    className={`badge ${escopo === 'pessoal' ? 'badge-primary' : 'badge-success'}`}
+                    style={{ marginRight: '8px', fontSize: '0.7rem' }}
+                  >
                     {m.categoria}
                   </span>
                   {m.conteudo}
@@ -515,9 +621,9 @@ export function MusePrivacyPanel({
                   type="button"
                   onClick={() => esquecerMemoria(m.id)}
                   className="btn btn-secondary"
-                  style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+                  style={{ padding: '6px 12px', fontSize: '0.78rem' }}
                 >
-                  🗑️ Esquecer
+                  Esquecer
                 </button>
               </div>
             ))}
@@ -525,36 +631,47 @@ export function MusePrivacyPanel({
         )}
       </div>
 
-      {/* Trilha Hash-Chain SHA-256 */}
+      {/* 4. Registro de Atividades & Segurança */}
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-              ⛓️ Trilha de Auditoria Imutável (Hash-Chain SHA-256)
+            <h3 style={{ fontSize: '1.08rem', fontWeight: 700, color: '#0f172a' }}>
+              📜 Registro de Segurança das Ações
             </h3>
-            <p style={{ fontSize: '0.78rem', color: 'var(--texto-secundario)' }}>
-              Total de blocos: {auditoria?.total_eventos ?? 0} • Integridade servidor:{' '}
-              <strong>{auditoria?.integra !== false ? '✅ Íntegra' : '❌ Adulterada'}</strong>
+            <p style={{ fontSize: '0.84rem', color: '#475569', marginTop: '2px' }}>
+              Registros protegidos: {auditoria?.total_eventos ?? 0} • Status:{' '}
+              <strong style={{ color: auditoria?.integra !== false ? '#047857' : '#dc2626' }}>
+                {auditoria?.integra !== false ? '✅ Tudo seguro' : '⚠️ Verificar'}
+              </strong>
               {verificadoLocal !== null && (
-                <> • WebCrypto Local: <strong>{verificadoLocal ? '✅ Provado Matematicamente' : '❌ Divergente'}</strong></>
+                <>
+                  {' '}• Verificação local:{' '}
+                  <strong style={{ color: verificadoLocal ? '#047857' : '#dc2626' }}>
+                    {verificadoLocal ? '✅ Confirmado' : '⚠️ Divergente'}
+                  </strong>
+                </>
               )}
             </p>
           </div>
-          <button type="button" className="btn btn-secondary" onClick={validarCadeiaWebCrypto} style={{ fontSize: '0.8rem' }}>
-            🔍 Revalidar Hashes no Meu Navegador
+          <button type="button" className="btn btn-secondary" onClick={validarCadeiaWebCrypto} style={{ fontSize: '0.82rem' }}>
+            🔍 Verificar Segurança
           </button>
         </div>
         {auditoria?.eventos_recentes && auditoria.eventos_recentes.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '220px', overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
             {auditoria.eventos_recentes.slice(0, 8).map((ev) => (
               <div
                 key={ev.id}
-                style={{ fontSize: '0.76rem', padding: '8px 10px', backgroundColor: 'var(--bg-hover)', borderRadius: 'var(--raio-sm)', fontFamily: 'monospace' }}
+                style={{
+                  fontSize: '0.82rem',
+                  padding: '10px 14px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  color: '#334155',
+                }}
               >
-                <strong>[{ev.evento}]</strong> {ev.resumo}
-                <div style={{ color: 'var(--texto-secundario)', fontSize: '0.68rem', marginTop: '2px' }}>
-                  SHA256: {ev.hash_atual.slice(0, 28)}...
-                </div>
+                <strong style={{ color: '#0f172a' }}>{ev.evento}</strong> — {ev.resumo}
               </div>
             ))}
           </div>

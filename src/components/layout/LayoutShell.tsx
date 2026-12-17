@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import styles from './layout.module.css'
 import { Sidebar } from './Sidebar'
@@ -10,7 +11,9 @@ import { VaultProvider } from '@/lib/crypto/VaultContext'
 
 export function LayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const isLoginPage = pathname === '/login'
+  const isMusePage = pathname === '/muse'
 
   if (isLoginPage) {
     return (
@@ -22,7 +25,8 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'var(--bg-app)',
+              background: 'linear-gradient(135deg, #f8fafc 0%, #ecfdf5 55%, #eff6ff 100%)',
+              color: '#0f172a',
             }}
           >
             {children}
@@ -36,12 +40,15 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     <FamiliaProvider>
       <VaultProvider>
         <div className={styles.container}>
-          <Sidebar />
+          <Sidebar
+            mobileOpen={mobileMenuOpen}
+            onCloseMobile={() => setMobileMenuOpen(false)}
+          />
           <div className={styles.mainArea}>
-            <Header />
+            <Header onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)} />
             <main className={styles.conteudo}>{children}</main>
           </div>
-          <ChatFlutuante />
+          {!isMusePage && <ChatFlutuante />}
         </div>
       </VaultProvider>
     </FamiliaProvider>
